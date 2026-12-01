@@ -68,10 +68,10 @@ ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
 
 ```bash
 ROS2_COURSE_LABS=~/ros2-course-labs  # 改成仓库实际克隆路径
-ros2 bag record --qos-profile-overrides-path "$ROS2_COURSE_LABS/labs/11-13-teleop-wander/rosbag_qos.yaml" -o scan_demo /scan /tf /tf_static /odom
+ros2 bag record --use-sim-time --qos-profile-overrides-path "$ROS2_COURSE_LABS/labs/11-13-teleop-wander/rosbag_qos.yaml" -o scan_demo /scan /tf /tf_static /odom
 ```
 
-录包 QoS 覆盖文件让 `/scan` 使用 sensor-data 兼容的 best-effort，并让 `/tf_static` 使用 transient-local，减少静态 TF 在录包开始前已发布而未被记录的风险。结束录制后检查：
+录包必须加 `--use-sim-time`，让 rosbag 使用 Gazebo `/clock` 作为消息记录时间，才能与回放时的 `--clock` 保持一致；QoS 覆盖文件让 `/scan` 使用 sensor-data 兼容的 best-effort，并让 `/tf_static` 使用 transient-local，减少静态 TF 在录包开始前已发布而未被记录的风险。结束录制后检查：
 
 ```bash
 ros2 bag info scan_demo

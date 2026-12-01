@@ -1,0 +1,50 @@
+name: Gazebo mapping integration
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/gazebo-mapping-integration.yml'
+      - 'scripts/ci_drive_square.py'
+      - 'scripts/ci_gazebo_mapping.sh'
+      - 'scripts/validate_rosbag.py'
+      - 'scripts/validate_nav_map.py'
+      - 'labs/11-13-teleop-wander/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/gazebo-mapping-integration.yml'
+      - 'scripts/ci_drive_square.py'
+      - 'scripts/ci_gazebo_mapping.sh'
+      - 'scripts/validate_rosbag.py'
+      - 'scripts/validate_nav_map.py'
+      - 'labs/11-13-teleop-wander/**'
+permissions:
+  contents: read
+concurrency:
+  group: gazebo-mapping-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gazebo-mapping:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    container:
+      image: ros:humble-ros-base-jammy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install headless Gazebo, SLAM and RViz dependencies
+        run: |
+          apt-get update
+          apt-get install -y ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo ros-humble-slam-toolbox ros-humble-nav2-map-server ros-humble-rviz2 python3-yaml xvfb imagemagick libgl1-mesa-dri
+      - name: Run Gazebo bag recording, SLAM replay, map save and RViz capture
+        run: bash scripts/ci_gazebo_mapping.sh
+      - name: Upload real simulation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-11-13-gazebo-mapping-evidence
+          path: /tmp/course_evidence/
+          if-no-files-found: warn
+          retention-days: 14

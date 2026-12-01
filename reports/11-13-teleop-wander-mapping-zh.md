@@ -72,12 +72,12 @@ ros2 topic echo /cmd_vel
 
 ```bash
 ROS2_COURSE_LABS=~/ros2-course-labs  # 改成仓库实际克隆路径
-ros2 bag record --qos-profile-overrides-path "$ROS2_COURSE_LABS/labs/11-13-teleop-wander/rosbag_qos.yaml" -o scan_demo /scan /tf /tf_static /odom
+ros2 bag record --use-sim-time --qos-profile-overrides-path "$ROS2_COURSE_LABS/labs/11-13-teleop-wander/rosbag_qos.yaml" -o scan_demo /scan /tf /tf_static /odom
 ros2 bag info scan_demo
 python3 "$ROS2_COURSE_LABS/scripts/validate_rosbag.py" scan_demo
 ```
 
-慢速驾驶并覆盖场地，重复经过同一区域以形成回环。录包 QoS 覆盖使 `/tf_static` 使用 transient-local，减少静态 TF 在录包开始前已发布而未被记录的风险。
+慢速驾驶并覆盖场地，重复经过同一区域以形成回环。录包使用 `--use-sim-time`，确保 rosbag 时间戳来自 Gazebo `/clock`，与回放时 `--clock` 同步；QoS 覆盖使 `/tf_static` 使用 transient-local，减少静态 TF 在录包开始前已发布而未被记录的风险。
 
 ### 4. 离线建图并保存
 
