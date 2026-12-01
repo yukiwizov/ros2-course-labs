@@ -48,7 +48,7 @@ timeout 5 ros2 topic echo /keys
 ros2 run robot_lab wander
 ```
 
-节点订阅 `/scan`，取正前方默认 ±15° 范围内有效测距的最小值。小于 `safe_distance`（默认 0.8 m）或前进超过 `forward_seconds`（默认 30 s）时转入原地旋转；旋转达到 `spin_seconds`（默认 3 s）后恢复前进。所有速度参数均可通过 ROS 参数调整。
+节点订阅 `/scan`，取正前方默认 ±15° 范围内有效测距的最小值。小于 `safe_distance`（默认 0.8 m）或前进超过 `forward_seconds`（默认 30 s）时转入原地旋转；旋转达到 `spin_seconds`（默认 3 s）后恢复前进。所有速度参数均可通过 ROS 参数调整。另设 `scan_timeout`（默认 0.5 s）：若未收到 LaserScan 或扫描数据过期，节点立即发布零速度，避免传感器中断时继续盲目前进。
 
 ```bash
 ros2 param set /wander safe_distance 0.5
