@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     # Use the official ROS Humble base image to avoid reinstalling the full
     # desktop distribution and to keep the CI environment reproducible.
+    # Container run steps use Bash so ROS setup.bash can be sourced.
     container:
       image: ros:humble-ros-base-jammy
     defaults:
