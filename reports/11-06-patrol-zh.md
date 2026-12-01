@@ -51,9 +51,9 @@
 | 自定义接口成功构建 | GitHub CI：通过 |
 | 模式切换 Service 与单 waypoint Action（合成里程计） | GitHub CI：通过 |
 | PTY 键盘遥控与按键超时自动停车 | GitHub CI：通过 |
-| Action / Service 专用客户端 | 已新增 `patrol_goal_client`、`mode_switch_client`，等待本次 CI 验证 |
-| 二维恒速向量、零角速度、里程计累计距离 | 新增专项 CI 测试；等待本次 CI 结果 |
-| Gazebo 巡逻、交互键盘遥控与取消停车 | （仍需在课程环境测试） |
+| Action / Service 专用客户端 | GitHub Actions：通过；Action feedback/result 与 Service response 均已验证 |
+| 二维恒速向量、零角速度、里程计累计距离 | GitHub Actions：通过 |
+| Action 在手动模式暂停、恢复自动后继续；Gazebo 巡逻、交互遥控与取消停车 | 源码已实现；完整模式切换与运动仍需课程环境实测 |
 | Service 模式切换 | （填写） |
 | 键盘 teleop 输入与超时停车 | （填写） |
 | Action waypoint 执行与反馈 | （填写） |
