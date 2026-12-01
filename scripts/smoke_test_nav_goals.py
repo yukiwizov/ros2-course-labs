@@ -32,9 +32,14 @@ def main():
         if abs(goal.pose.orientation.w - expected) > 1e-9:
             raise AssertionError("Yaw-to-quaternion w component is incorrect")
 
+        if navigator.next_waypoint_index(0, 2) != 1:
+            raise AssertionError("Patrol should advance to the next waypoint")
+        if navigator.next_waypoint_index(1, 2) != 0:
+            raise AssertionError("Patrol should wrap from the last waypoint to the first")
+
         navigator.feedback_cb(None)
         navigator.result_cb(TaskResult.SUCCEEDED)
-        print("Nav2 waypoint-client smoke test passed: import, parameters, pose and quaternion.")
+        print("Nav2 waypoint-client smoke test passed: import, parameters, pose, quaternion and cyclic waypoint progression.")
     finally:
         navigator.destroyNode()
         rclpy.shutdown()
