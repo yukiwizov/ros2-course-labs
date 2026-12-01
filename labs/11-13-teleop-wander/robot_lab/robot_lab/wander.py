@@ -20,7 +20,7 @@ class Wander(Node):
         self.declare_parameter('scan_timeout', 0.5)
         self.pub = self.create_publisher(Twist, 'cmd_vel', 10)
         self.sub = self.create_subscription(LaserScan, 'scan', self.scan_cb, 10)
-        self.range_ahead = float('inf')
+        self.range_ahead = float('nan')
         self.last_scan_time = None
         self.driving_forward = True
         self.state_change_time = self.get_clock().now()
@@ -39,7 +39,8 @@ class Wander(Node):
             if (math.isfinite(distance)
                     and msg.range_min < distance < msg.range_max):
                 valid.append(distance)
-        self.range_ahead = min(valid) if valid else float('inf')
+        # Unknown front range is not equivalent to a clear path.
+        self.range_ahead = min(valid) if valid else float('nan')
 
     def scan_is_fresh(self):
         timeout = float(self.get_parameter('scan_timeout').value)
@@ -47,7 +48,7 @@ class Wander(Node):
                 and time.monotonic() - self.last_scan_time <= timeout)
 
     def timer_cb(self):
-        if not self.scan_is_fresh():
+        if not self.scan_is_fresh() or not math.isfinite(self.range_ahead):
             self.pub.publish(Twist())
             return
 
