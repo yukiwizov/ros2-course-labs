@@ -31,7 +31,15 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 
 See [docs/experiment-index.md](docs/experiment-index.md) for scope and verification state.
 
-## Environment diagnostic
+## Checks
+
+GitHub Actions workflows are configured to:
+- compile Python source files and validate ROS package XML;
+- build the implemented ROS packages in an Ubuntu 22.04 / ROS 2 Humble colcon workspace.
+
+The workflows have been added, but their run results must be checked before marking CI as passed.
+
+For a local package-availability diagnostic:
 
 ```bash
 bash scripts/check_environment.sh
