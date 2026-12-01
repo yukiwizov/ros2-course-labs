@@ -61,41 +61,35 @@ Build the interface package first (or use `--packages-up-to` as above, with both
 
 ## Run
 
-Start the robot simulation and ensure `/odom` is publishing. Then run:
+Start the robot simulation and ensure `/odom` is publishing. Then run the patrol server:
 
 ```bash
 ros2 run patrol_robot patrol_node
 ```
 
-Switch to keyboard control:
-
-```bash
-ros2 run patrol_robot mode_switch_client --ros-args -p keyboard_control:=true
-```
-
-In a separate interactive terminal, start the included keyboard node:
-
-```bash
-ros2 run patrol_robot patrol_keyboard_teleop
-```
-
-Hold W/S to move along the X axis and A/D to move left/right along the Y axis; space stops and Q exits. This lab treats the robot as a point in a 2-D plane and does not use angular velocity. The node repeats the current command while key-repeat events arrive, then sends zero velocity after a 0.65-second key-input timeout (long enough to cover common desktop keyboard repeat delay). The patrol server also has its own teleop watchdog.
-
-Switch back to automatic mode:
-
-```bash
-ros2 run patrol_robot mode_switch_client --ros-args -p keyboard_control:=false
-```
-
-In keyboard mode, `patrol_keyboard_teleop` publishes to `/teleop/cmd_vel`. In automatic mode, those commands are ignored.
-
-Send a patrol goal (example points are in the odom frame; adjust to the simulator's reachable area):
+Start the Action client in another terminal. It sends a configurable sequence of `(x,y)` waypoint pairs and continues cycling after each successful sequence:
 
 ```bash
 ros2 run patrol_robot patrol_goal_client --ros-args \
   -p waypoints:="[1.0, 0.0, 1.0, 1.0, 0.0, 1.0]"
 ```
 
+To take manual control while that Action is active, switch modes and start the keyboard publisher:
+
+```bash
+ros2 run patrol_robot mode_switch_client --ros-args -p keyboard_control:=true
+ros2 run patrol_robot patrol_keyboard_teleop
+```
+
+W/S move along the X axis and A/D move left/right along the Y axis; space stops and Q exits. The node repeats the current command while key-repeat events arrive, then sends zero velocity after a 0.65-second key-input timeout.
+
+Switch back to automatic mode. The active Action pauses during manual control and resumes toward the same waypoint using the latest odometry:
+
+```bash
+ros2 run patrol_robot mode_switch_client --ros-args -p keyboard_control:=false
+```
+
+The server publishes `/patrol/pose` and `/patrol/mode` at 1 Hz and logs X/Y position, mode, and accumulated odometry distance to the console.
 ## Safety and limitations
 
 - Automatic patrol moves at constant planar speed toward the next waypoint, with zero angular velocity. Switching to keyboard mode pauses the active Action; switching back to automatic mode resumes toward the same waypoint. The 1 Hz status output reports X/Y position, mode, and accumulated odometry distance. The controller stops on action completion, cancellation, or stale odometry.
