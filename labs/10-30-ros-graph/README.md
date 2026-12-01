@@ -1,57 +1,89 @@
-# Lab 10/30 — Workspaces, Namespaces, Topics, and Multi-Robot Graphs
+# Lab 10/30 — ROS 2 Workspaces, Packages, Namespaces and Graph
 
-## Included runnable example
+This lab implements the required package layout:
 
-The `course_basics` package contains a small publisher/subscriber pair using `std_msgs/msg/Float32` on the relative topic `reading`. The launch file starts one pair in `/robot1` and another in `/robot2`, demonstrating how namespaces produce distinct fully qualified topic names:
+- `robot_core`: `driver`, `sensor`, and terminal `teleop` executables.
+- `robot_monitor`: `monitor` executable.
+- `robot_bringup`: single-robot and two-robot launch descriptions.
 
-- `/robot1/reading`
-- `/robot2/reading`
+The earlier `course_basics` Float32 publisher/subscriber remains as a small supplementary namespace demo. The assignment implementation below uses `std_msgs/msg/String` on `/reading`.
 
-This Float32 topic is a self-contained namespace demonstration. If the course's original `/reading` exercise specifies a different message type, retain that assignment type in the final exercise implementation.
+## Build
 
-## Build and run
+Place the three package directories under `~/ros2_ws/src/` (or build from this repository with the same source layout):
 
 ```bash
 source /opt/ros/humble/setup.bash
 cd ~/ros2_ws
-colcon build --symlink-install --packages-select course_basics
+colcon build --symlink-install --packages-up-to robot_bringup
 source install/setup.bash
-ros2 launch course_basics two_robot_reading.launch.py
 ```
 
-## Inspect the ROS graph
-
-In another terminal:
+## Single robot
 
 ```bash
-source /opt/ros/humble/setup.bash
-source ~/ros2_ws/install/setup.bash
+ros2 launch robot_bringup single_robot.launch.py namespace:=robot_1
+```
+
+Expected graph includes:
+
+- `/robot_1/driver`
+- `/robot_1/sensor`
+- `/robot_1/monitor`
+- `/robot_1/cmd_vel` (`geometry_msgs/msg/Twist`)
+- `/robot_1/reading` (`std_msgs/msg/String`)
+
+## Two robots and topic isolation
+
+```bash
+ros2 launch robot_bringup two_robot.launch.py
 ros2 node list
 ros2 topic list
-ros2 topic info /robot1/reading --verbose
-ros2 topic echo /robot1/reading
-ros2 topic echo /robot2/reading
-ros2 node info /robot1/reading_subscriber
+ros2 topic info /robot_1/reading --verbose
+ros2 topic info /robot_2/reading --verbose
+ros2 topic echo /robot_1/reading
+ros2 topic echo /robot_2/reading
 ```
 
-## Two-robot teleoperation namespace pattern
+Each robot publishes a distinct String reading and has its own driver and monitor. Relative topic names resolve under the node namespace, so the two command and reading streams remain separate.
 
-Run a separate teleop process for each robot (each process needs its own terminal/stdin):
+## Keyboard teleoperation and cross-namespace remapping
+
+The `teleop` node reads WASD keys from an interactive terminal: `w/s` move forward/backward, `a/d` rotate, space stops, and `q` exits. Its default relative output is `cmd_vel`.
+
+Control robot 1:
 
 ```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r cmd_vel:=/robot1/cmd_vel
+ros2 run robot_core teleop --ros-args -r cmd_vel:=/robot_1/cmd_vel
 ```
+
+Control robot 2 from another terminal:
 
 ```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r cmd_vel:=/robot2/cmd_vel
+ros2 run robot_core teleop --ros-args -r cmd_vel:=/robot_2/cmd_vel
 ```
 
-If the robot drivers subscribe to a different fully qualified command topic, remap to that exact topic. Check with `ros2 topic info` before driving.
+To demonstrate cross-namespace remapping explicitly, start the teleop node in one namespace but remap its output to the other robot:
 
-## QoS and remapping
+```bash
+ros2 run robot_core teleop --ros-args -r __ns:=/robot_1 -r cmd_vel:=/robot_2/cmd_vel
+```
 
-Use `ros2 topic info <topic> --verbose` to inspect publisher/subscriber QoS. A subscriber must request a compatible QoS profile. Topic remapping can be applied with `--ros-args -r old_name:=new_name`; namespaces can be supplied by launch actions or `__ns` remapping.
+Confirm the destination with `ros2 topic info /robot_2/cmd_vel --verbose`. The driver is a command endpoint for this graph exercise: it logs received Twist commands; it does not actuate a Gazebo model by itself.
 
-## Deliverables and verification
+## Graph inspection checklist
 
-Submit the required `src/` tree and experiment report. Capture the node/topic graph and demonstrate that the two namespaced streams remain separate. Build and runtime checks have not yet been run against the course Ubuntu environment.
+```bash
+ros2 node list
+ros2 topic list
+ros2 topic info /robot_1/cmd_vel --verbose
+ros2 topic info /robot_2/cmd_vel --verbose
+ros2 topic echo /robot_1/reading
+ros2 topic echo /robot_2/reading
+ros2 node info /robot_1/monitor
+rqt_graph
+```
+
+## Verification status
+
+Source packages and launch files are committed. Run the commands in the course Ubuntu 22.04 / ROS 2 Humble environment and record actual output and screenshots in the report. No live robot actuation or Gazebo simulation is claimed by the minimal driver node.
