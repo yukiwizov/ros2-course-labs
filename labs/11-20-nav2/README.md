@@ -100,7 +100,7 @@ The parameter is a flattened sequence of `x, y, yaw` triples in the map frame. R
 - `build_goal(x, y, yaw)`: constructs a `PoseStamped` goal and yaw quaternion.
 - `feedback_cb(feedback)`: reports navigation feedback while a goal is active.
 - `result_cb(result)`: reports success, cancellation or failure.
-- `nav_goals`: sends waypoints sequentially and stops the sequence if one fails.
+- `nav_goals`: sends waypoints sequentially in a continuous loop, wrapping from the last point back to the first; it stops the patrol if a navigation task fails or is canceled.
 
 ## Verification checklist
 
