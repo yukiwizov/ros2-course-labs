@@ -19,15 +19,19 @@ from patrol_interfaces.action import Patrol
 from patrol_interfaces.srv import SwitchMode
 
 
-def yaw_from_quaternion(q):
-    """Return planar yaw from a geometry_msgs Quaternion."""
-    siny_cosp = 2.0 * (q.w * q.z + q.x * q.y)
-    cosy_cosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
-    return math.atan2(siny_cosp, cosy_cosp)
+def planar_velocity_to_target(dx, dy, speed, tolerance):
+    """Return constant-magnitude planar velocity, or zero inside tolerance."""
+    distance = math.hypot(dx, dy)
+    command = Twist()
+    if distance > tolerance:
+        command.linear.x = speed * dx / distance
+        command.linear.y = speed * dy / distance
+    return command
 
 
-def clamp(value, low, high):
-    return max(low, min(high, value))
+def planar_distance(x1, y1, x2, y2):
+    """Euclidean distance between two positions in the course's 2-D model."""
+    return math.hypot(x2 - x1, y2 - y1)
 
 
 class PatrolNode(Node):
@@ -42,16 +46,12 @@ class PatrolNode(Node):
         self.declare_parameter('action_name', 'patrol')
         self.declare_parameter('mode_service', 'switch_mode')
         self.declare_parameter('linear_speed', 0.18)
-        self.declare_parameter('angular_gain', 1.8)
-        self.declare_parameter('max_angular_speed', 1.2)
         self.declare_parameter('position_tolerance', 0.12)
         self.declare_parameter('odom_timeout', 2.0)
         self.declare_parameter('teleop_timeout', 0.5)
 
         p = self.get_parameter
         self.linear_speed = float(p('linear_speed').value)
-        self.angular_gain = float(p('angular_gain').value)
-        self.max_angular_speed = float(p('max_angular_speed').value)
         self.position_tolerance = float(p('position_tolerance').value)
         self.odom_timeout = float(p('odom_timeout').value)
         self.teleop_timeout = float(p('teleop_timeout').value)
@@ -60,8 +60,8 @@ class PatrolNode(Node):
         self._keyboard_mode = False
         self._goal_active = False
         self._pose = None
-        self._yaw = 0.0
         self._last_odom_time = None
+        self._total_distance = 0.0
         self._last_teleop_time = None
 
         group = ReentrantCallbackGroup()
@@ -99,8 +99,14 @@ class PatrolNode(Node):
 
     def odom_callback(self, msg):
         with self._lock:
-            self._pose = msg.pose.pose
-            self._yaw = yaw_from_quaternion(msg.pose.pose.orientation)
+            new_pose = msg.pose.pose
+            if self._pose is not None and self._last_odom_time is not None:
+                elapsed = time.monotonic() - self._last_odom_time
+                if elapsed <= self.odom_timeout:
+                    self._total_distance += planar_distance(
+                        self._pose.position.x, self._pose.position.y,
+                        new_pose.position.x, new_pose.position.y)
+            self._pose = new_pose
             self._last_odom_time = time.monotonic()
 
     def teleop_callback(self, msg):
@@ -108,7 +114,10 @@ class PatrolNode(Node):
             if not self._keyboard_mode:
                 return
             self._last_teleop_time = time.monotonic()
-            self.cmd_pub.publish(msg)
+            planar_command = Twist()
+            planar_command.linear.x = msg.linear.x
+            planar_command.linear.y = msg.linear.y
+            self.cmd_pub.publish(planar_command)
 
     def switch_mode(self, request, response):
         with self._lock:
@@ -126,10 +135,10 @@ class PatrolNode(Node):
             self.get_logger().warning('Rejected patrol goal: no waypoints.')
             return GoalResponse.REJECT
         with self._lock:
-            if self._keyboard_mode:
-                self.get_logger().warning(
-                    'Rejected patrol goal while keyboard mode is active.')
-                return GoalResponse.REJECT
+            # Every accepted patrol goal starts/resumes in automatic mode.
+            self._keyboard_mode = False
+            self._last_teleop_time = None
+            self.publish_stop()
             if self._goal_active:
                 self.get_logger().warning(
                     'Rejected patrol goal: another goal is already active.')
@@ -177,14 +186,12 @@ class PatrolNode(Node):
                     with self._lock:
                         keyboard_mode = self._keyboard_mode
                         pose = self._pose
-                        yaw = self._yaw
 
+                    # Manual control pauses waypoint progress; the action stays
+                    # active and resumes from the current odometry on auto mode.
                     if keyboard_mode:
-                        goal_handle.abort()
-                        result.success = False
-                        result.message = (
-                            'Patrol interrupted: keyboard mode enabled.')
-                        return result
+                        time.sleep(0.05)
+                        continue
 
                     if pose is None or not self.odom_is_fresh():
                         goal_handle.abort()
@@ -205,18 +212,8 @@ class PatrolNode(Node):
                         goal_handle.publish_feedback(feedback)
                         break
 
-                    desired_yaw = math.atan2(dy, dx)
-                    yaw_error = math.atan2(
-                        math.sin(desired_yaw - yaw),
-                        math.cos(desired_yaw - yaw))
-
-                    command = Twist()
-                    command.angular.z = clamp(
-                        self.angular_gain * yaw_error,
-                        -self.max_angular_speed, self.max_angular_speed)
-                    if abs(yaw_error) < 0.65:
-                        command.linear.x = min(
-                            self.linear_speed, 0.6 * distance)
+                    command = planar_velocity_to_target(
+                        dx, dy, self.linear_speed, self.position_tolerance)
                     self.cmd_pub.publish(command)
                     time.sleep(0.05)
 
@@ -234,12 +231,17 @@ class PatrolNode(Node):
         with self._lock:
             pose = self._pose
             keyboard_mode = self._keyboard_mode
+            total_distance = self._total_distance
 
         mode_msg = String()
         mode_msg.data = 'keyboard' if keyboard_mode else 'automatic'
         self.mode_pub.publish(mode_msg)
 
         if pose is not None:
+            self.get_logger().info(
+                f'Position: x={pose.position.x:.3f}, y={pose.position.y:.3f}; '
+                f'mode={"keyboard" if keyboard_mode else "automatic"}; '
+                f'total_distance={total_distance:.3f} m')
             pose_msg = PoseStamped()
             pose_msg.header.stamp = self.get_clock().now().to_msg()
             pose_msg.header.frame_id = 'odom'
