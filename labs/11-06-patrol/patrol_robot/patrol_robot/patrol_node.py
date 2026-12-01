@@ -214,7 +214,11 @@ class PatrolNode(Node):
 
                     command = planar_velocity_to_target(
                         dx, dy, self.linear_speed, self.position_tolerance)
-                    self.cmd_pub.publish(command)
+                    # Re-check mode under the same lock used by the service so
+                    # an automatic command cannot race after manual takeover.
+                    with self._lock:
+                        if not self._keyboard_mode:
+                            self.cmd_pub.publish(command)
                     time.sleep(0.05)
 
             goal_handle.succeed()
