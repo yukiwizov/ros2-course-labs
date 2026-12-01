@@ -96,7 +96,6 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | LaserScan 前向扇区过滤、无效值处理 | GitHub CI：通过（合成 LaserScan） |
 | Wanderbot 前进/旋转状态切换 | GitHub CI：通过（合成 LaserScan 与计时） |
 | 无 LaserScan、扫描超时或前方无有效测距时的零速度保护 | 安全逻辑测试已加入；最新完整构建待 CI 完成 |
-| LaserScan 未到达或超时后的零速度保护 | GitHub Actions：通过（合成测试） |
 | Gazebo 中键盘驾驶 | （待在课程环境实测） |
 | Gazebo 中障碍物检测与避障 | （待在课程环境实测） |
 | rosbag 录制及话题完整性 | （待填写实际 bag 信息） |
