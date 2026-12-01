@@ -1,55 +1,119 @@
-# 实验报告：ROS 2 通信图与命名空间
+# 实验报告：ROS 2 工作空间、功能包、命名空间与通信图
 
 **姓名：**（填写）  
 **学号：**（填写）  
 **实验日期：**（填写）  
-**环境：** Ubuntu 22.04 / ROS 2 Humble（以实际环境为准）
+**环境：** Ubuntu 22.04 / ROS 2 Humble（填写实际版本）
 
 ## 一、实验目的
 
-1. 理解 ROS 2 节点、话题及发布/订阅通信关系。
-2. 使用命名空间组织多机器人节点，避免同名话题冲突。
-3. 通过 ROS 2 CLI 检查通信图和消息流。
+1. 掌握 ROS 2 工作空间与 Python 功能包的创建、构建和 source 流程。
+2. 理解节点、话题、命名空间和完全限定名称（FQN）。
+3. 实现机器人驱动、传感器、遥控和监控节点。
+4. 通过单机器人、双机器人及跨命名空间 remapping 验证通信图。
 
-## 二、实验原理
+## 二、功能包与节点设计
 
-ROS 2 节点通过 DDS 中间件交换消息。Publisher 向话题发布指定类型的数据，Subscriber 订阅相同话题类型。命名空间会影响相对名称的解析，例如节点置于不同机器人命名空间后，可分别使用 `/robot1/reading` 与 `/robot2/reading`，从而隔离同名接口。
+本实验按要求划分为三个功能包：
 
-## 三、程序设计
+| 功能包 | 可执行节点 | 职责 |
+|---|---|---|
+| `robot_core` | `driver` | 订阅 `cmd_vel`（`geometry_msgs/msg/Twist`），显示收到的速度命令 |
+| `robot_core` | `sensor` | 周期发布 `reading`（`std_msgs/msg/String`） |
+| `robot_core` | `teleop` | 从终端读取 WASD 按键并发布 Twist |
+| `robot_monitor` | `monitor` | 订阅 reading 并输出监测值 |
+| `robot_bringup` | launch | 启动单机器人或双机器人节点组 |
 
-本实验代码位于 `labs/10-30-ros-graph/course_basics/`。其中包含基础发布/订阅示例及双机器人命名空间 launch 示例。
+相对话题名称在命名空间中解析。例如在 `/robot_1` 下，`reading` 和 `cmd_vel` 分别解析为 `/robot_1/reading`、`/robot_1/cmd_vel`。
 
-请根据仓库当前实现补充：
-- 发布节点名称与消息类型：（填写）
-- 订阅节点名称与消息类型：（填写）
-- 双机器人节点及命名空间：（填写）
-- 关键话题名称：（填写）
+## 三、构建与运行步骤
 
-## 四、实验步骤
+### 1. 构建工作空间
 
-1. 加载 ROS 2 Humble 环境并构建工作空间。
-2. 运行基础 publisher / subscriber。
-3. 使用 `ros2 node list` 查看节点。
-4. 使用 `ros2 topic list`、`ros2 topic info <topic>` 检查话题。
-5. 使用 `ros2 topic echo <topic>` 验证消息内容。
-6. 启动双机器人 launch，确认节点与话题分别处于预期命名空间。
+将 `robot_core`、`robot_monitor`、`robot_bringup` 放在 `~/ros2_ws/src/` 下：
+
+```bash
+source /opt/ros/humble/setup.bash
+cd ~/ros2_ws
+colcon build --symlink-install --packages-up-to robot_bringup
+source install/setup.bash
+```
+
+### 2. 单机器人测试
+
+```bash
+ros2 launch robot_bringup single_robot.launch.py namespace:=robot_1
+ros2 node list
+ros2 topic list
+ros2 topic echo /robot_1/reading
+```
+
+### 3. 双机器人测试
+
+```bash
+ros2 launch robot_bringup two_robot.launch.py
+ros2 node list
+ros2 topic list
+ros2 topic echo /robot_1/reading
+ros2 topic echo /robot_2/reading
+```
+
+### 4. 键盘遥控与跨命名空间 remapping
+
+```bash
+ros2 run robot_core teleop --ros-args -r cmd_vel:=/robot_1/cmd_vel
+```
+
+另一个终端可控制第二个机器人：
+
+```bash
+ros2 run robot_core teleop --ros-args -r cmd_vel:=/robot_2/cmd_vel
+```
+
+跨命名空间测试：将 teleop 节点放在 `/robot_1` 命名空间，但把输出 remap 到 `/robot_2/cmd_vel`：
+
+```bash
+ros2 run robot_core teleop --ros-args -r __ns:=/robot_1 -r cmd_vel:=/robot_2/cmd_vel
+```
+
+按键：W/S 前进后退，A/D 左右转，空格停车，Q 退出。退出时节点发送零速度。
+
+## 四、通信图检查
+
+使用以下命令记录节点、话题、类型及连接关系：
+
+```bash
+ros2 node list
+ros2 topic list
+ros2 topic info /robot_1/cmd_vel --verbose
+ros2 topic info /robot_2/cmd_vel --verbose
+ros2 topic info /robot_1/reading --verbose
+ros2 node info /robot_1/monitor
+rqt_graph
+```
 
 ## 五、结果记录
 
-| 检查项 | 实际结果 |
+| 测试项 | 实际结果 |
 |---|---|
-| Publisher 正常启动 | （填写） |
-| Subscriber 收到消息 | （填写） |
-| 节点列表符合预期 | （填写） |
-| 双机器人话题命名空间隔离 | （填写） |
+| 工作空间与三个功能包构建成功 | （填写） |
+| 单机器人节点和话题正确 | （填写） |
+| 双机器人命名空间隔离 | （填写） |
+| String reading 被 monitor 接收 | （填写） |
+| teleop 正确发布 Twist | （填写） |
+| 跨命名空间 remapping 生效 | （填写） |
 
-**截图 1：** 基础节点与话题列表（插入真实截图）  
-**截图 2：** 双机器人命名空间通信图（插入真实截图）
+**截图 1：** 单机器人节点/话题图（真实截图）  
+**截图 2：** 双机器人 rqt_graph（真实截图）  
+**截图 3：** 两个 reading 话题及消息内容（真实截图）  
+**截图 4：** 跨命名空间 remapping 的 topic info（真实截图）
 
 ## 六、问题与分析
 
-（记录遇到的 topic 名称解析、QoS 不匹配、节点未发现等问题及解决过程。）
+（记录命名空间解析、绝对/相对话题名、remapping、QoS 或终端键盘输入问题。）
 
 ## 七、实验总结
 
-（结合实际运行结果，总结 ROS 2 发布/订阅模型及命名空间的作用。）
+（结合真实运行结果说明工作空间、功能包、节点、话题和命名空间的关系。）
+
+> 本仓库的 driver 是通信图实验中的命令接收端，会记录 Twist 命令；它不是 Gazebo 底盘驱动，不应将日志接收误写成真实机器人运动测试。
