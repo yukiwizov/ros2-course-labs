@@ -20,7 +20,7 @@ class KeyboardTeleop(Node):
         self.declare_parameter('teleop_topic', '/teleop/cmd_vel')
         self.declare_parameter('linear_speed', 0.20)
         self.declare_parameter('angular_speed', 0.90)
-        self.declare_parameter('key_timeout', 0.25)
+        self.declare_parameter('key_timeout', 0.65)
         self.publisher = self.create_publisher(
             Twist, str(self.get_parameter('teleop_topic').value), 10)
         self.linear_speed = float(self.get_parameter('linear_speed').value)

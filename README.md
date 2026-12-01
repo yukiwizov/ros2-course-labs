@@ -26,7 +26,7 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 ## Current implementation status
 
 - **10/30**: required `robot_core` driver/sensor/teleop, `robot_monitor/monitor`, and `robot_bringup` packages committed. Includes single-robot and `/robot_1` + `/robot_2` launch files, String readings and keyboard teleop with topic remapping.
-- **11/6**: `Patrol.action`, `SwitchMode.srv`, and a waypoint patrol controller with keyboard mode switching and safety timeouts committed.
+- **11/6**: `Patrol.action`, `SwitchMode.srv`, waypoint patrol controller, standalone WASD keyboard teleop, and safety timeouts committed.
 - **11/20**: configurable TurtleBot3 Nav2 launch wrapper and `robot_nav/nav_goals` waypoint client committed. The course map and actual navigation run remain to be verified.
 - **11/27**: HSV yellow-line follower, debug image publishers, launch file, and safe-stop watchdog committed.
 

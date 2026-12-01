@@ -26,6 +26,7 @@
 - 订阅里程计以估计机器人位姿；
 - 通过 Action Server 接收巡逻 waypoint 并输出速度指令；
 - 通过 Service 切换自动巡逻与键盘控制模式；
+- 通过 `patrol_keyboard_teleop` 终端节点发布 `/teleop/cmd_vel`，支持 WASD、空格停车和 Q 退出；
 - 在里程计或遥控输入超时等异常情况下采取停车保护；
 - 拒绝与当前模式冲突或重复提交的巡逻目标。
 
@@ -34,7 +35,7 @@
 1. 构建接口包和机器人包，并 source 工作空间。
 2. 启动仿真机器人及巡逻节点。
 3. 检查 Action 与 Service 是否可见：`ros2 action list`、`ros2 service list`。
-4. 调用模式切换 Service，分别测试自动模式与键盘模式。
+4. 调用模式切换 Service，分别测试自动模式与键盘模式；键盘模式下运行 `ros2 run patrol_robot patrol_keyboard_teleop`，测试 WASD 和超时停车。
 5. 发送包含多个 waypoint 的巡逻 Action Goal，观察 Feedback 和 Result。
 6. 在任务执行中测试取消目标、重复目标提交及模式切换。
 7. 测试里程计中断或遥控输入停止时是否安全停车。
@@ -45,6 +46,7 @@
 |---|---|
 | 自定义接口成功构建 | （填写） |
 | Service 模式切换 | （填写） |
+| 键盘 teleop 输入与超时停车 | （填写） |
 | Action waypoint 执行与反馈 | （填写） |
 | Action 取消后停车 | （填写） |
 | 重复 Goal 被正确处理 | （填写） |

@@ -79,7 +79,7 @@ In a separate interactive terminal, start the included keyboard node:
 ros2 run patrol_robot patrol_keyboard_teleop
 ```
 
-Hold W/S to move forward/backward and A/D to rotate; space stops and Q exits. The node repeats the current command while key-repeat events arrive, then sends zero velocity when key input times out. The patrol server also has its own teleop watchdog.
+Hold W/S to move forward/backward and A/D to rotate; space stops and Q exits. The node repeats the current command while key-repeat events arrive, then sends zero velocity after a 0.65-second key-input timeout (long enough to cover common desktop keyboard repeat delay). The patrol server also has its own teleop watchdog.
 
 Switch back to automatic mode:
 

@@ -13,8 +13,8 @@ concurrency:
 jobs:
   colcon-build:
     runs-on: ubuntu-latest
-    # setup-ros recommends a Jammy container to avoid flaky APT mirrors
-    # on bare-metal GitHub-hosted Ubuntu runners.
+    # Use the official ROS Humble base image to avoid reinstalling the full
+    # desktop distribution and to keep the CI environment reproducible.
     container:
       image: ros:humble-ros-base-jammy
     steps:
