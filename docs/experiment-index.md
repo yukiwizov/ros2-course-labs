@@ -44,4 +44,4 @@ GitHub Actions validate Python/XML/shell metadata, build the ROS 2 Humble source
 
 ## Submission packaging
 
-Use `scripts/package_submission.py` to assemble one clean ZIP per experiment. The tool selects the correct ROS packages and Chinese report, excludes generated `build/`, `install/`, and `log/`, and can attach actual maps, bag files, and per-lab screenshot folders. Use `--strict` for final packaging; it requires the map for 11/13 and 11/20 and the minimum screenshot count listed in the original handouts. It never fabricates missing evidence.
+Use `scripts/package_submission.py` to assemble one clean ZIP per experiment. The tool selects the correct ROS packages and Chinese report, excludes generated `build/`, `install/`, and `log/`, and can attach complete workspace source trees, actual maps, bag files, and per-lab screenshot folders. Use `--strict` for final packaging; it requires the map for 11/13 and 11/20 and the minimum screenshot count listed in the original handouts. It never fabricates missing evidence.

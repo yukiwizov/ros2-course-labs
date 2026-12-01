@@ -66,7 +66,7 @@ Create draft archives:
 python3 scripts/package_submission.py --student-id YOUR_ID --name YOUR_NAME --lab all
 ```
 
-For final material checks, organize real screenshots in folders named `10-30`, `11-06`, `11-13`, `11-20`, and `11-27` under one evidence directory. The 11/13 and 11/20 labs also require the actual `map.pgm` and `map.yaml` from `~/lab3_ws`:
+For labs 11/13, 11/20 and 11/27, the original handouts request the complete workspace source. Put each workspace's `src` directory under a matching subfolder in `~/lab-workspace-sources` (for example `11-13/src`, `11-20/src`, `11-27/src`). For final material checks, organize real screenshots in folders named `10-30`, `11-06`, `11-13`, `11-20`, and `11-27` under one evidence directory. The 11/13 and 11/20 labs also require the actual `map.pgm` and `map.yaml` from `~/lab3_ws`:
 
 ```bash
 python3 scripts/package_submission.py \

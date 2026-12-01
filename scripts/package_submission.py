@@ -26,7 +26,7 @@ LABS = {
     "11-13": {"label": "11月13日-遥控避障离线建图",
               "packages": ["labs/11-13-teleop-wander/robot_lab"],
               "report": "reports/11-13-teleop-wander-mapping-zh.md", "screenshots": 4,
-              "map_required": True},
+              "map_required": True, "workspace_required": True},
     "11-20": {"label": "11月20日-Nav2自主导航",
               "packages": ["labs/11-20-nav2/course_nav2", "labs/11-20-nav2/robot_nav"],
               "report": "reports/11-20-nav2-zh.md", "screenshots": 4,
@@ -39,7 +39,8 @@ LABS = {
 
 
 def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
-                  bag_dir=None, evidence_dir=None, strict=False):
+                  bag_dir=None, evidence_dir=None, strict=False,
+                  workspace_source_dir=None):
     lab = LABS[lab_key]
     evidence_root = Path(evidence_dir).expanduser().resolve() if evidence_dir else None
     evidence_folder = evidence_root / lab_key if evidence_root else None
@@ -53,6 +54,11 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
     unresolved = any(marker in report_text for marker in ("（填写）", "(填写)", "（待", "（仍需", "（记录", "（结合", "（插入真实截图"))
     if strict and unresolved:
         raise ValueError(f"{lab_key} report still contains unfinished placeholders")
+
+    workspace_root = Path(workspace_source_dir).expanduser().resolve() if workspace_source_dir else None
+    workspace_folder = workspace_root / lab_key if workspace_root else None
+    if strict and lab.get("workspace_required") and not (workspace_folder and workspace_folder.is_dir()):
+        raise ValueError(f"{lab_key} requires a workspace source folder under --workspace-source-dir")
 
     map_files = []
     if map_dir and lab["map_required"]:
@@ -75,12 +81,19 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
     stem = f"{student_id}{name}-{lab_key}"
     with tempfile.TemporaryDirectory() as temporary:
         staging = Path(temporary) / stem
-        (staging / "src").mkdir(parents=True)
-        for package in lab["packages"]:
-            source = ROOT / package
-            if not source.is_dir():
-                raise ValueError(f"source package missing: {source}")
-            shutil.copytree(source, staging / "src" / Path(package).name, ignore=IGNORE)
+        source_names = {Path(package).name for package in lab["packages"]}
+        if workspace_folder and workspace_folder.is_dir():
+            shutil.copytree(workspace_folder, staging / "src", ignore=IGNORE)
+            missing_packages = [name for name in source_names if not (staging / "src" / name).is_dir()]
+            if missing_packages:
+                raise ValueError("workspace source is missing required packages: " + ", ".join(missing_packages))
+        else:
+            (staging / "src").mkdir(parents=True)
+            for package in lab["packages"]:
+                source = ROOT / package
+                if not source.is_dir():
+                    raise ValueError(f"source package missing: {source}")
+                shutil.copytree(source, staging / "src" / Path(package).name, ignore=IGNORE)
         shutil.copy2(report_path, staging / "实验报告.md")
         if lab_key == "11-13":
             shutil.copy2(ROOT / "labs/11-13-teleop-wander/rosbag_qos.yaml", staging / "rosbag_qos.yaml")
@@ -133,14 +146,16 @@ def main():
     parser.add_argument("--output-dir", default="dist")
     parser.add_argument("--map-dir", help="Directory containing real map.pgm and map.yaml")
     parser.add_argument("--bag-dir", help="Optional real rosbag2 directory for Lab 11/13")
-    parser.add_argument("--evidence-dir", help="Directory with per-lab subfolders (10-30, 11-06, ...)")
+    parser.add_argument("--evidence-dir", help="Directory with per-lab screenshot subfolders")
+    parser.add_argument("--workspace-source-dir", help="Directory with per-lab source folders (11-13, 11-20, 11-27)")
     parser.add_argument("--strict", action="store_true",
                         help="Fail unless required map and minimum evidence files are supplied")
     args = parser.parse_args()
     selected = list(LABS) if args.lab == "all" else [args.lab]
     for lab_key in selected:
         archive = build_archive(lab_key, args.student_id, args.name, args.output_dir,
-                                args.map_dir, args.bag_dir, args.evidence_dir, args.strict)
+                                args.map_dir, args.bag_dir, args.evidence_dir, args.strict,
+                                args.workspace_source_dir)
         print(archive)
 
 
