@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -u
+set -eo pipefail
 
 echo '=== ROS 2 Course Labs environment check ==='
 
