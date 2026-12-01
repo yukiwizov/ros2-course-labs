@@ -1,0 +1,37 @@
+name: ROS 2 Humble build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  colcon-build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up ROS 2 Humble
+        uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: humble
+      - name: Assemble lab workspace
+        run: |
+          mkdir -p /tmp/ros2_course_ws/src
+          cp -a labs/10-30-ros-graph/course_basics /tmp/ros2_course_ws/src/
+          cp -a labs/11-06-patrol/patrol_interfaces /tmp/ros2_course_ws/src/
+          cp -a labs/11-06-patrol/patrol_robot /tmp/ros2_course_ws/src/
+          cp -a labs/11-27-followbot/visual_follow /tmp/ros2_course_ws/src/
+      - name: Install ROS dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ros-humble-cv-bridge python3-opencv python3-numpy
+          source /opt/ros/humble/setup.bash
+          cd /tmp/ros2_course_ws
+          rosdep update
+          rosdep install --from-paths src --ignore-src -r -y
+      - name: Build all implemented packages
+        run: |
+          source /opt/ros/humble/setup.bash
+          cd /tmp/ros2_course_ws
+          colcon build --symlink-install
