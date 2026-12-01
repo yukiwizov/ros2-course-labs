@@ -73,13 +73,21 @@ Switch to keyboard control:
 ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: true}"
 ```
 
+In a separate interactive terminal, start the included keyboard node:
+
+```bash
+ros2 run patrol_robot patrol_keyboard_teleop
+```
+
+Hold W/S to move forward/backward and A/D to rotate; space stops and Q exits. The node repeats the current command while key-repeat events arrive, then sends zero velocity when key input times out. The patrol server also has its own teleop watchdog.
+
 Switch back to automatic mode:
 
 ```bash
 ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: false}"
 ```
 
-In keyboard mode, publish keyboard teleop commands to `/teleop/cmd_vel` (for example from a teleop node remapped to that topic). In automatic mode, those commands are ignored.
+In keyboard mode, `patrol_keyboard_teleop` publishes to `/teleop/cmd_vel`. In automatic mode, those commands are ignored.
 
 Send a patrol goal (example points are in the odom frame; adjust to the simulator's reachable area):
 
