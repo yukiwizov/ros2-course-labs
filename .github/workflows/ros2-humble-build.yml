@@ -12,7 +12,11 @@ concurrency:
 
 jobs:
   colcon-build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
+    # setup-ros recommends a Jammy container to avoid flaky APT mirrors
+    # on bare-metal GitHub-hosted Ubuntu runners.
+    container:
+      image: ubuntu:jammy
     steps:
       - uses: actions/checkout@v4
       - name: Set up ROS 2 Humble
