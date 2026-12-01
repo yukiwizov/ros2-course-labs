@@ -92,7 +92,8 @@ In keyboard mode, `patrol_keyboard_teleop` publishes to `/teleop/cmd_vel`. In au
 Send a patrol goal (example points are in the odom frame; adjust to the simulator's reachable area):
 
 ```bash
-ros2 run patrol_robot patrol_goal_client --ros-args \\\n  -p waypoints:="[1.0, 0.0, 1.0, 1.0, 0.0, 1.0]"
+ros2 run patrol_robot patrol_goal_client --ros-args \
+  -p waypoints:="[1.0, 0.0, 1.0, 1.0, 0.0, 1.0]"
 ```
 
 ## Safety and limitations
