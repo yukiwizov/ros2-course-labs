@@ -54,3 +54,25 @@ bash scripts/check_environment.sh
 ## Verification policy
 
 Each lab distinguishes between source code implemented, build or static checks passed, runtime or simulation tested, and evidence captured. Headless tests do not substitute for Gazebo/RViz simulation, map-based Nav2 navigation, manual operation on the user's course machine/robot, or screenshot evidence. No simulation results or screenshots are fabricated.
+
+
+## Prepare per-experiment submission archives
+
+The repository includes a ZIP packager that copies only the required source packages and the matching Chinese report, excluding generated build folders. It can also attach the real map, rosbag and screenshots supplied from the course machine.
+
+Create draft archives:
+
+```bash
+python3 scripts/package_submission.py --student-id YOUR_ID --name YOUR_NAME --lab all
+```
+
+For final material checks, organize real screenshots in folders named `10-30`, `11-06`, `11-13`, `11-20`, and `11-27` under one evidence directory. The 11/13 and 11/20 labs also require the actual `map.pgm` and `map.yaml` from `~/lab3_ws`:
+
+```bash
+python3 scripts/package_submission.py \
+  --student-id YOUR_ID --name YOUR_NAME --lab all \
+  --map-dir ~/lab3_ws --bag-dir ~/lab3_ws/scan_demo \
+  --evidence-dir ~/lab-evidence --strict
+```
+
+The strict mode refuses to label an archive complete if required screenshots or the real map are missing. The packager never creates simulated evidence or placeholder maps. Replace the example student information and inspect every archive before uploading it.

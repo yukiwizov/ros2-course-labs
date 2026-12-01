@@ -19,3 +19,8 @@
 - [ ] 检查截图中没有无关个人信息
 
 > CI 的 headless smoke tests 用于检查源码逻辑，不等于 Gazebo / RViz 仿真通过。报告仍须补充真实仿真现象、rosbag 与地图文件、Nav2 地图导航、交互键盘测试和截图。
+
+
+## 自动打包
+
+仓库根目录的 `scripts/package_submission.py` 可以按实验分别打包源码与报告。最终打包时提供真实截图目录；11/13 与 11/20 还需提供真实 `map.pgm` 和 `map.yaml`。使用 `--strict` 可阻止缺少这些材料时生成“完整”提交包。详见仓库根目录 README。

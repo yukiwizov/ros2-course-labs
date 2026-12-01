@@ -106,7 +106,7 @@ GitHub CI 只验证键位映射、加速度限幅、LaserScan 前向扇区筛选
 
 ## Bag 与地图预检工具
 
-在仓库根目录运行：
+在仓库根目录（包含 scripts/ 目录的 ros2-course-labs 克隆目录）运行：
 
 ```bash
 sudo apt install python3-yaml

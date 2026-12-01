@@ -98,7 +98,7 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | 键位映射与速度加速度限幅 | GitHub CI：通过（无头单元测试） |
 | LaserScan 前向扇区过滤、无效值处理 | GitHub CI：通过（合成 LaserScan） |
 | Wanderbot 前进/旋转状态切换 | GitHub CI：通过（合成 LaserScan 与计时） |
-| 无 LaserScan、扫描超时或前方无有效测距时的零速度保护 | GitHub Actions：通过（无效/未知扫描与超时合成测试） |
+| 无 LaserScan、扫描超时或前方无有效测距时的零速度保护 | GitHub Actions：通过（无效/未知扫描与超时合成测试） |\n| rosbag metadata 话题/类型/消息数/数据文件预检 | 新增自动化正反例测试；待本次 CI 确认 |\n| PGM 文件头、尺寸与像素数据长度预检 | 新增自动化正反例测试；待本次 CI 确认 |
 | Gazebo 中键盘驾驶 | （待在课程环境实测） |
 | Gazebo 中障碍物检测与避障 | （待在课程环境实测） |
 | rosbag 录制及话题完整性 | （待填写实际 bag 信息；可用 validate_rosbag.py 预检 topic 类型、消息数和数据文件） |
