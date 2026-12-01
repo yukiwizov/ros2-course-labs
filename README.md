@@ -26,7 +26,7 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 
 ## Current implementation status
 
-- **10/30**: required `robot_core` driver/sensor/teleop, `robot_monitor/monitor`, and `robot_bringup` packages committed. Includes single-robot and `/robot_1` + `/robot_2` launch files, String readings and keyboard teleop with topic remapping.
+- **10/30**: required `robot_core` driver/sensor/teleop, `robot_monitor/monitor`, and `robot_bringup` packages committed. Includes single-robot and `/robot_1` + `/robot_2` launch files, String readings, keyboard teleop with topic remapping, and a `teleop_fanout` relay so one unchanged ground-station node can command both robots at once.
 - **11/6**: `Patrol.action`, `SwitchMode.srv`, waypoint patrol controller, standalone WASD keyboard teleop, and safety timeouts committed; CI verifies the mode-switch service, one-waypoint action using synthetic odometry, and PTY keyboard input with timeout stop.
 - **11/13**: `robot_lab` now implements the handout's key mapping, acceleration-limited `keys_to_twist`, and two-state LaserScan Wanderbot. A bag/SLAM Toolbox mapping procedure and Chinese report are included; real bag capture and map files still require the course Gazebo environment.
 - **11/20**: configurable TurtleBot3 Nav2 launch wrapper and `robot_nav/nav_goals` waypoint client committed. The course map and actual navigation run remain to be verified.
@@ -41,7 +41,7 @@ See [docs/experiment-index.md](docs/experiment-index.md) for the recovered requi
 GitHub Actions workflows:
 - compile Python source files and validate ROS package XML;
 - build all source packages in an Ubuntu 22.04 / ROS 2 Humble colcon workspace;
-- smoke-test the two-robot ROS graph, Patrol service/action, 11/13 keyboard mapping and Wanderbot logic, Follow-bot image controller, Nav2 waypoint goal construction, and PTY-based keyboard teleop nodes.
+- smoke-test the two-robot ROS graph, one-to-many dual-robot teleop fanout, Patrol service/action, 11/13 keyboard mapping and Wanderbot logic, Follow-bot image controller, Nav2 waypoint goal construction, and PTY-based keyboard teleop nodes.
 
 The full Nav2 runtime and TurtleBot3 navigation launch stack are excluded from CI; CI installs `nav2_simple_commander` to exercise the waypoint client. Install `turtlebot3_navigation2`, `nav2_simple_commander`, Gazebo, and the course map in the course environment before the full Nav2 experiment.
 
