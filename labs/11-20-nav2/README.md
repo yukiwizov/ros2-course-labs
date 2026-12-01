@@ -117,3 +117,14 @@ The parameter is a flattened sequence of `x, y, yaw` triples in the map frame. R
 ## Verification status
 
 The source wrapper and waypoint client are committed. The course map, build, Nav2 runtime and Gazebo behavior still require execution in the target Ubuntu environment.
+
+## Validate the map before starting Nav2
+
+After generating the real map in Lab 11/13, validate the YAML-to-image reference and core occupancy metadata before launching Nav2:
+
+```bash
+sudo apt install python3-yaml
+python3 scripts/validate_nav_map.py ~/lab3_ws/map.yaml
+```
+
+The checker verifies that the YAML exists, its referenced PGM exists (relative paths are resolved against the YAML directory), resolution is positive, origin contains three finite values, occupancy thresholds are ordered and within [0, 1], and `negate` is 0 or 1. It does not certify map quality or replace loading the map in Nav2.
