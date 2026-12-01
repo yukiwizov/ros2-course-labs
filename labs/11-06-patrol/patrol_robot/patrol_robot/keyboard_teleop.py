@@ -13,6 +13,21 @@ from geometry_msgs.msg import Twist
 from rclpy.node import Node
 
 
+def command_for_key(key, linear_speed):
+    """Map W/S/A/D/space to constant X/Y planar velocity commands."""
+    command = Twist()
+    key = key.lower()
+    if key == 'w':
+        command.linear.x = linear_speed
+    elif key == 's':
+        command.linear.x = -linear_speed
+    elif key == 'a':
+        command.linear.y = linear_speed
+    elif key == 'd':
+        command.linear.y = -linear_speed
+    return command
+
+
 class KeyboardTeleop(Node):
     """Publish held-key velocity commands and stop when key repeat expires."""
 
@@ -57,15 +72,7 @@ def main(args=None):
                     continue
                 if key == 'q':
                     break
-                current = Twist()
-                if key == 'w':
-                    current.linear.x = node.linear_speed
-                elif key == 's':
-                    current.linear.x = -node.linear_speed
-                elif key == 'a':
-                    current.linear.y = node.linear_speed
-                elif key == 'd':
-                    current.linear.y = -node.linear_speed
+                current = command_for_key(key, node.linear_speed)
                 last_key_time = time.monotonic()
 
             if (last_key_time == 0.0
