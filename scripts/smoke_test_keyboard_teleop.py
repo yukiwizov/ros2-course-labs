@@ -72,8 +72,14 @@ def test_robot_core_cross_namespace():
             time.sleep(3)
             teleop, master_fd = start_pty_process(
                 ["ros2", "run", "robot_core", "teleop", "--ros-args",
-                 "-r", "__ns:=/robot_1", "-r", "cmd_vel:=/robot_2/cmd_vel"],
+                 "-r", "__ns:=/robot_1", "-r", "/robot_1/cmd_vel:=/robot_2/cmd_vel"],
                 env)
+            node_info = subprocess.run(
+                ["ros2", "node", "info", "/robot_1/teleop"],
+                capture_output=True, text=True, env=env, timeout=6, check=True)
+            if "/robot_2/cmd_vel" not in node_info.stdout:
+                raise AssertionError(
+                    "teleop publisher was not remapped to /robot_2/cmd_vel:\\n" + node_info.stdout)
             echo = subprocess.Popen(
                 ["ros2", "topic", "echo", "--once", "/robot_2/cmd_vel"],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,

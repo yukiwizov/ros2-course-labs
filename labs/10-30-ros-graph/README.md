@@ -66,7 +66,7 @@ ros2 run robot_core teleop --ros-args -r cmd_vel:=/robot_2/cmd_vel
 To demonstrate cross-namespace remapping explicitly, start the teleop node in one namespace but remap its output to the other robot:
 
 ```bash
-ros2 run robot_core teleop --ros-args -r __ns:=/robot_1 -r cmd_vel:=/robot_2/cmd_vel
+ros2 run robot_core teleop --ros-args -r __ns:=/robot_1 -r /robot_1/cmd_vel:=/robot_2/cmd_vel
 ```
 
 Confirm the destination with `ros2 topic info /robot_2/cmd_vel --verbose`. The driver is a command endpoint for this graph exercise: it logs received Twist commands; it does not actuate a Gazebo model by itself.
