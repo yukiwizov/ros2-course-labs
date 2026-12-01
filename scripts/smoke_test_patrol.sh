@@ -43,6 +43,7 @@ mode_off="$(timeout 8s ros2 run patrol_robot mode_switch_client --ros-args -p ke
 grep -qi "automatic" <<<"$mode_off"
 
 goal_result="$(timeout 20s ros2 run patrol_robot patrol_goal_client --ros-args -p waypoints:="[0.0, 0.0]" 2>&1)"
+grep -qi "Reached waypoint 1" <<<"$goal_result"
 grep -qi "Patrol completed: All patrol waypoints reached" <<<"$goal_result"
 
 echo "Patrol smoke test passed: dedicated Service/Action clients and one-waypoint result."
