@@ -45,7 +45,7 @@ jobs:
           rosdep update
           # Runtime-only navigation stacks are deliberately excluded from the
           # source build. The Python wrapper/client packages are still built.
-          rosdep install --from-paths src --ignore-src -r -y --skip-keys="turtlebot3_navigation2 nav2_simple_commander"
+          rosdep install --from-paths src --ignore-src -r -y --skip-keys="turtlebot3_navigation2 nav2_simple_commander ament_python"
       - name: Build all source packages
         run: |
           source /opt/ros/humble/setup.bash
