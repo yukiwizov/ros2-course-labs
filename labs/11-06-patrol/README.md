@@ -79,7 +79,7 @@ In a separate interactive terminal, start the included keyboard node:
 ros2 run patrol_robot patrol_keyboard_teleop
 ```
 
-Hold W/S to move forward/backward and A/D to rotate; space stops and Q exits. The node repeats the current command while key-repeat events arrive, then sends zero velocity after a 0.65-second key-input timeout (long enough to cover common desktop keyboard repeat delay). The patrol server also has its own teleop watchdog.
+Hold W/S to move along the X axis and A/D to move left/right along the Y axis; space stops and Q exits. This lab treats the robot as a point in a 2-D plane and does not use angular velocity. The node repeats the current command while key-repeat events arrive, then sends zero velocity after a 0.65-second key-input timeout (long enough to cover common desktop keyboard repeat delay). The patrol server also has its own teleop watchdog.
 
 Switch back to automatic mode:
 
@@ -97,7 +97,7 @@ ros2 action send_goal /patrol patrol_interfaces/action/Patrol "{points: [{x: 1.0
 
 ## Safety and limitations
 
-- The controller stops on action completion, cancellation, keyboard-mode interruption, or stale odometry.
-- The velocity controller is a simple differential-drive waypoint follower; it is not Nav2.
+- Automatic patrol moves at constant planar speed toward the next waypoint, with zero angular velocity. Switching to keyboard mode pauses the active Action; switching back to automatic mode resumes toward the same waypoint. The 1 Hz status output reports X/Y position, mode, and accumulated odometry distance. The controller stops on action completion, cancellation, or stale odometry.
+- The course's point-robot model uses `Twist.linear.x` and `Twist.linear.y` as planar velocities; it intentionally does not model robot heading or angular velocity. It is not Nav2.
 - The lab has not been built or run against the course simulator in this environment. Confirm the simulator's odometry frame, robot namespace, and teleop topic against the original handout before claiming runtime success.
 - Do not commit generated `build/`, `install/`, or `log/` directories.
