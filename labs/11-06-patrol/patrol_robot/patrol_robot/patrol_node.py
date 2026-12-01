@@ -135,14 +135,14 @@ class PatrolNode(Node):
             self.get_logger().warning('Rejected patrol goal: no waypoints.')
             return GoalResponse.REJECT
         with self._lock:
-            # Every accepted patrol goal starts/resumes in automatic mode.
-            self._keyboard_mode = False
-            self._last_teleop_time = None
-            self.publish_stop()
             if self._goal_active:
                 self.get_logger().warning(
                     'Rejected patrol goal: another goal is already active.')
                 return GoalResponse.REJECT
+            # Every accepted patrol goal starts in automatic mode.
+            self._keyboard_mode = False
+            self._last_teleop_time = None
+            self.publish_stop()
             # Reserve the controller before accepting, preventing two action
             # executions from publishing competing velocity commands.
             self._goal_active = True
