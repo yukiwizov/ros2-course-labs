@@ -75,7 +75,7 @@ ros2 bag record --qos-profile-overrides-path "$ROS2_COURSE_LABS/labs/11-13-teleo
 
 ```bash
 ros2 bag info scan_demo
-python3 scripts/validate_rosbag.py scan_demo
+python3 "$ROS2_COURSE_LABS/scripts/validate_rosbag.py" scan_demo
 ```
 
 关闭 Gazebo 和遥控节点，启动 SLAM Toolbox 与 RViz：
@@ -98,7 +98,7 @@ mkdir -p ~/lab3_ws
 ros2 run nav2_map_server map_saver_cli -f ~/lab3_ws/map
 ```
 
-应生成 `~/lab3_ws/map.pgm` 和 `~/lab3_ws/map.yaml`。运行 `python3 scripts/validate_nav_map.py ~/lab3_ws/map.yaml` 检查 YAML、相对图片路径及 PGM 结构。提交前将真实生成的两个文件、rosbag（若课程要求）和 RViz 截图归档；不要提交 build/install/log。
+应生成 `~/lab3_ws/map.pgm` 和 `~/lab3_ws/map.yaml`。运行 `python3 "$ROS2_COURSE_LABS/scripts/validate_nav_map.py" ~/lab3_ws/map.yaml` 检查 YAML、相对图片路径及 PGM 结构。提交前将真实生成的两个文件、rosbag（若课程要求）和 RViz 截图归档；不要提交 build/install/log。
 
 ## 5. 验证边界
 

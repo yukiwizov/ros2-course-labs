@@ -17,9 +17,25 @@ def main():
             raise AssertionError("Default waypoint frame should be map")
         if len(navigator.waypoints) != 2:
             raise AssertionError("Default configuration should contain two waypoint triples")
+        if NavGoals.parse_waypoints([0, 1, 0, 2, 3, 1.57]) != [
+                (0.0, 1.0, 0.0), (2.0, 3.0, 1.57)]:
+            raise AssertionError("Flattened waypoint triples were not parsed correctly")
+        for invalid in ([], [1, 2], [0, float("nan"), 1]):
+            try:
+                NavGoals.parse_waypoints(invalid)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Malformed or non-finite waypoints must be rejected")
 
         yaw = math.pi / 2.0
         goal = navigator.build_goal(1.25, -0.5, yaw)
+        try:
+            navigator.build_goal(float("inf"), 0.0, 0.0)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Non-finite goal coordinates must be rejected")
         if goal.header.frame_id != "map":
             raise AssertionError("Goal frame_id should be map")
         if abs(goal.pose.position.x - 1.25) > 1e-9:

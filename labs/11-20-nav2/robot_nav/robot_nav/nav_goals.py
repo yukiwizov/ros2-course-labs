@@ -17,15 +17,27 @@ class NavGoals(BasicNavigator):
             [0.5, 0.0, 0.0, 1.0, 0.0, 1.57])
         self.declare_parameter('frame_id', 'map')
         self.frame_id = str(self.get_parameter('frame_id').value)
-        raw = list(self.get_parameter('waypoints').value)
-        if not raw or len(raw) % 3 != 0:
-            raise ValueError('waypoints must contain x, y, yaw triples')
-        self.waypoints = [tuple(float(v) for v in raw[i:i + 3])
-                          for i in range(0, len(raw), 3)]
+        raw = self.get_parameter('waypoints').value
+        self.waypoints = self.parse_waypoints(raw)
         self._last_feedback_log = 0.0
+
+    @staticmethod
+    def parse_waypoints(raw):
+        """Validate and convert a flattened sequence of finite x/y/yaw triples."""
+        try:
+            values = [float(value) for value in raw]
+        except (TypeError, ValueError) as exc:
+            raise ValueError('waypoints must be a numeric sequence') from exc
+        if not values or len(values) % 3 != 0:
+            raise ValueError('waypoints must contain x, y, yaw triples')
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError('waypoint coordinates and yaw must be finite')
+        return [tuple(values[i:i + 3]) for i in range(0, len(values), 3)]
 
     def build_goal(self, x, y, yaw):
         """Create a map-frame PoseStamped goal from planar position and yaw."""
+        if not all(math.isfinite(float(value)) for value in (x, y, yaw)):
+            raise ValueError('goal x, y and yaw must be finite')
         goal = PoseStamped()
         goal.header.frame_id = self.frame_id
         goal.header.stamp = self.get_clock().now().to_msg()
@@ -48,9 +60,10 @@ class NavGoals(BasicNavigator):
         self._last_feedback_log = now
         remaining = getattr(feedback, 'estimated_time_remaining', None)
         recoveries = getattr(feedback, 'number_of_recoveries', None)
+        distance = getattr(feedback, 'distance_remaining', None)
         self.get_logger().info(
-            f'Navigation feedback: estimated_time_remaining={remaining}, '
-            f'recoveries={recoveries}')
+            f'Navigation feedback: distance_remaining={distance}, '
+            f'estimated_time_remaining={remaining}, recoveries={recoveries}')
 
     def result_cb(self, result):
         """Report the terminal status for a completed navigation task."""
@@ -70,7 +83,8 @@ class NavGoals(BasicNavigator):
 
     def run_waypoints(self):
         self.get_logger().info('Waiting for Nav2 to become active...')
-        # This also waits for AMCL's initial pose; set it in RViz first.
+        # Wait for lifecycle activation. AMCL still needs an initial pose
+        # supplied from RViz (2D Pose Estimate) before navigation goals are sent.
         self.waitUntilNav2Active()
         waypoint_index = 0
         while rclpy.ok():

@@ -74,7 +74,7 @@ ros2 topic echo /cmd_vel
 ROS2_COURSE_LABS=~/ros2-course-labs  # 改成仓库实际克隆路径
 ros2 bag record --qos-profile-overrides-path "$ROS2_COURSE_LABS/labs/11-13-teleop-wander/rosbag_qos.yaml" -o scan_demo /scan /tf /tf_static /odom
 ros2 bag info scan_demo
-python3 scripts/validate_rosbag.py scan_demo
+python3 "$ROS2_COURSE_LABS/scripts/validate_rosbag.py" scan_demo
 ```
 
 慢速驾驶并覆盖场地，重复经过同一区域以形成回环。录包 QoS 覆盖使 `/tf_static` 使用 transient-local，减少静态 TF 在录包开始前已发布而未被记录的风险。
@@ -87,7 +87,7 @@ rviz2 --ros-args -p use_sim_time:=true
 ros2 bag play --clock=20 scan_demo
 # 回放结束后保持 SLAM Toolbox 运行
 ros2 run nav2_map_server map_saver_cli -f ~/lab3_ws/map
-python3 scripts/validate_nav_map.py ~/lab3_ws/map.yaml
+python3 "$ROS2_COURSE_LABS/scripts/validate_nav_map.py" ~/lab3_ws/map.yaml
 ```
 
 RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
@@ -99,7 +99,7 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | 键位映射与速度加速度限幅 | GitHub CI：通过（无头单元测试） |
 | LaserScan 前向扇区过滤、无效值处理 | GitHub CI：通过（合成 LaserScan） |
 | Wanderbot 前进/旋转状态切换 | GitHub CI：通过（合成 LaserScan 与计时） |
-| 无 LaserScan、扫描超时或前方无有效测距时的零速度保护 | GitHub Actions：通过（无效/未知扫描与超时合成测试） || rosbag metadata 话题/类型/消息数/数据文件预检 | 新增自动化正反例测试；待本次 CI 确认 || PGM 文件头、尺寸与像素数据长度预检 | 新增自动化正反例测试；待本次 CI 确认 |
+| 无 LaserScan、扫描超时或前方无有效测距时的零速度保护 | GitHub Actions：通过（无效/未知扫描与超时合成测试） |\n| rosbag metadata 话题/类型/消息数/数据文件预检 | GitHub Actions：通过（合成 metadata 正反例） |\n| PGM 文件头、尺寸与像素数据长度预检 | GitHub Actions：通过（P2/P5、16-bit 与截断文件测试） |\n| `/tf_static` transient-local 录包 QoS 配置 | GitHub Actions：配置结构检查通过 |
 | Gazebo 中键盘驾驶 | （待在课程环境实测） |
 | Gazebo 中障碍物检测与避障 | （待在课程环境实测） |
 | rosbag 录制及话题完整性 | （待填写实际 bag 信息；可用 validate_rosbag.py 预检 topic 类型、消息数和数据文件） |
