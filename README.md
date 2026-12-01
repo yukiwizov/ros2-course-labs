@@ -41,7 +41,7 @@ GitHub Actions workflows are configured to:
 - build all source packages in an Ubuntu 22.04 / ROS 2 Humble colcon workspace;
 - smoke-test the two-robot ROS graph, Patrol service/action, Follow-bot image controller, and Nav2 waypoint goal construction.
 
-The Nav2 runtime stacks are excluded from CI dependency installation; their source wrapper and waypoint-client packages are still included in the source build. Install `turtlebot3_navigation2` and `nav2_simple_commander` in the course environment before running the Nav2 experiment.
+The full Nav2 runtime and TurtleBot3 navigation launch stack are excluded from CI; CI installs `nav2_simple_commander` to exercise the waypoint client. Install `turtlebot3_navigation2`, Gazebo, and the course map in the course environment before the full Nav2 experiment.
 
 For a local package-availability diagnostic:
 

@@ -38,4 +38,4 @@ This index records the ROS 2 Humble course sequence already supplied by the user
 - **Simulation passed**: the required simulation behavior was actually observed.
 - **Evidence captured**: required screenshots/logs were actually captured.
 
-GitHub Actions workflows validate Python/XML/shell metadata, build all source packages in ROS 2 Humble, and run headless ROS graph, Patrol service/action, and Follow-bot synthetic-image smoke tests. Latest run `46686621141` passed all these checks on commit `7aaabea9c8d372804c6dd1f58687d5b34e614a76`. These tests do not substitute for Gazebo/RViz simulation, map-based Nav2 navigation, interactive terminal teleop, or screenshot evidence.
+GitHub Actions workflows validate Python/XML/shell metadata, build all source packages in ROS 2 Humble, and run headless ROS graph, Patrol service/action, and Follow-bot synthetic-image smoke tests. Latest run `46687494951` passed all four headless smoke tests and the colcon build on commit `21a06b60179c82d8ade247bec64870e1df4d2048`. These tests do not substitute for Gazebo/RViz simulation, map-based Nav2 navigation, interactive terminal teleop, or screenshot evidence.
