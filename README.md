@@ -17,7 +17,7 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 ├── labs/
 │   ├── 10-30-ros-graph/  # Workspaces, namespaces, topics, multi-robot graph
 │   ├── 11-06-patrol/     # Custom service/action patrol controller
-│   ├── 11-20-nav2/       # Map-based Nav2 workflow
+│   ├── 11-20-nav2/       # Map-based Nav2 launch wrapper
 │   └── 11-27-followbot/  # Camera-based yellow-line follower
 └── scripts/              # Environment checks and helper scripts
 ```
@@ -25,8 +25,8 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 ## Current implementation status
 
 - **10/30**: namespace-aware publisher/subscriber example and two-namespace launch file committed.
-- **11/6**: `Patrol.action`, `SwitchMode.srv`, and a waypoint patrol controller with keyboard mode switching committed.
-- **11/20**: Nav2 workflow and verification scaffold documented; map and custom parameters remain assignment-specific.
+- **11/6**: `Patrol.action`, `SwitchMode.srv`, and a waypoint patrol controller with keyboard mode switching and safety timeouts committed.
+- **11/20**: configurable launch wrapper around TurtleBot3 Navigation2 committed; map and assignment-specific parameters remain to be supplied by the course workflow.
 - **11/27**: HSV yellow-line follower, debug image publishers, launch file, and safe-stop watchdog committed.
 
 See [docs/experiment-index.md](docs/experiment-index.md) for scope and verification state.
