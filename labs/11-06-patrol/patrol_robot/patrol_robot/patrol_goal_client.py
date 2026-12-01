@@ -28,7 +28,7 @@ class PatrolGoalClient(Node):
             self.points.append(point)
 
     def feedback_callback(self, message):
-        point = message.feedback.reached_point
+        point = message.feedback.point_arrived
         self.get_logger().info(
             f'Reached waypoint {message.feedback.reached_index + 1}: '
             f'x={point.x:.3f}, y={point.y:.3f}')
