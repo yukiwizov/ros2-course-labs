@@ -34,7 +34,8 @@ class FollowLine(Node):
         p = self.get_parameter
         self.hsv_lower = np.array(p('hsv_lower').value, dtype=np.uint8)
         self.hsv_upper = np.array(p('hsv_upper').value, dtype=np.uint8)
-        self.roi_top_fraction = float(p('roi_top_fraction').value)
+        self.roi_top_fraction = self.clamp(
+            float(p('roi_top_fraction').value), 0.0, 0.99)
         self.min_line_area = float(p('min_line_area').value)
         self.linear_speed = float(p('linear_speed').value)
         self.angular_gain = float(p('angular_gain').value)
@@ -46,7 +47,6 @@ class FollowLine(Node):
 
         self.bridge = CvBridge()
         self.last_image_time = None
-        self.stopped_for_loss = False
 
         self.cmd_pub = self.create_publisher(
             Twist, str(p('cmd_vel_topic').value), 10)
@@ -81,7 +81,6 @@ class FollowLine(Node):
 
         height, width = frame.shape[:2]
         roi_y = int(height * self.roi_top_fraction)
-        roi_y = self.clamp(roi_y, 0, max(0, height - 1))
         roi = frame[roi_y:, :]
 
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
@@ -116,19 +115,21 @@ class FollowLine(Node):
                 -self.max_angular_speed, self.max_angular_speed)
             speed_scale = max(0.25, 1.0 - 0.65 * abs(error))
             command.linear.x = self.linear_speed * speed_scale
-            self.stopped_for_loss = False
         else:
             cv2.putText(
                 annotated, 'LINE LOST - STOP',
                 (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.65,
                 (0, 0, 255), 2)
-            self.stopped_for_loss = True
 
         self.cmd_pub.publish(command)
-        self.original_pub.publish(
-            self.bridge.cv2_to_imgmsg(annotated, encoding='bgr8'))
-        self.mask_pub.publish(
-            self.bridge.cv2_to_imgmsg(mask, encoding='mono8'))
+
+        original_debug = self.bridge.cv2_to_imgmsg(
+            annotated, encoding='bgr8')
+        original_debug.header = msg.header
+        mask_debug = self.bridge.cv2_to_imgmsg(mask, encoding='mono8')
+        mask_debug.header = msg.header
+        self.original_pub.publish(original_debug)
+        self.mask_pub.publish(mask_debug)
 
     def watchdog_callback(self):
         if self.last_image_time is None:
