@@ -73,6 +73,7 @@ python3 scripts/package_submission.py \
   --student-id YOUR_ID --name YOUR_NAME --lab all \
   --map-dir ~/lab3_ws --bag-dir ~/lab3_ws/scan_demo \
   --evidence-dir ~/lab-evidence \\
+  --workspace-source-dir ~/lab-workspace-sources \
   --workspace-source-dir ~/lab-workspace-sources --strict
 ```
 
