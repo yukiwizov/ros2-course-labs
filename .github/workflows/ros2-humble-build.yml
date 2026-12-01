@@ -64,3 +64,8 @@ jobs:
           source /opt/ros/humble/setup.bash
           source /tmp/ros2_course_ws/install/setup.bash
           python3 scripts/smoke_test_nav_goals.py
+      - name: Smoke-test terminal keyboard teleoperation
+        run: |
+          source /opt/ros/humble/setup.bash
+          source /tmp/ros2_course_ws/install/setup.bash
+          python3 scripts/smoke_test_keyboard_teleop.py
