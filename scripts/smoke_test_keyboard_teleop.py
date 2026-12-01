@@ -5,7 +5,6 @@ import math
 import os
 import pty
 import re
-import signal
 import subprocess
 import tempfile
 import time
@@ -21,25 +20,15 @@ def start_pty_process(command, env):
     return process, master_fd
 
 
-def collect_topic(topic, env, duration, key_fd=None, key=None):
-    process = subprocess.Popen(
-        ["ros2", "topic", "echo", topic],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, env=env)
-    try:
-        time.sleep(0.3)
-        if key_fd is not None and key is not None:
-            os.write(key_fd, key)
-        time.sleep(duration)
-        process.terminate()
-        output, error = process.communicate(timeout=4)
-        if process.returncode not in (0, -signal.SIGTERM, 143):
-            raise RuntimeError(f"ros2 topic echo failed for {topic}: {error}")
-        return output
-    finally:
-        if process.poll() is None:
-            process.kill()
-            process.wait(timeout=2)
+def echo_once(topic, env, timeout=6):
+    result = subprocess.run(
+        ["ros2", "topic", "echo", "--once", topic],
+        capture_output=True, text=True, env=env, timeout=timeout)
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"ros2 topic echo failed for {topic} "
+            f"(exit={result.returncode}): {result.stderr}")
+    return result.stdout
 
 
 def linear_values(output):
@@ -85,8 +74,15 @@ def test_robot_core_cross_namespace():
                 ["ros2", "run", "robot_core", "teleop", "--ros-args",
                  "-r", "__ns:=/robot_1", "-r", "cmd_vel:=/robot_2/cmd_vel"],
                 env)
-            output = collect_topic(
-                "/robot_2/cmd_vel", env, 0.5, master_fd, b"w")
+            echo = subprocess.Popen(
+                ["ros2", "topic", "echo", "--once", "/robot_2/cmd_vel"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, env=env)
+            time.sleep(0.3)
+            os.write(master_fd, b"w")
+            output, error = echo.communicate(timeout=6)
+            if echo.returncode != 0:
+                raise RuntimeError(f"topic echo failed: {error}")
             values = linear_values(output)
             if not any(math.isclose(v, 0.25, abs_tol=1e-6) for v in values):
                 raise AssertionError(
@@ -146,15 +142,17 @@ def test_patrol_keyboard_teleop():
 
             teleop, master_fd = start_pty_process(
                 ["ros2", "run", "patrol_robot", "patrol_keyboard_teleop"], env)
-            active_output = collect_topic(
-                "/cmd_vel", env, 0.25, master_fd, b"w")
+            os.write(master_fd, b"w")
+            time.sleep(0.1)
+            active_output = echo_once("/cmd_vel", env)
             active_values = linear_values(active_output)
             if not any(math.isclose(v, 0.20, abs_tol=1e-6) for v in active_values):
                 raise AssertionError(
                     "patrol keyboard teleop did not forward W as forward velocity")
 
             # The key is sent only once; the node must time out and publish zero.
-            stopped_output = collect_topic("/cmd_vel", env, 0.9)
+            time.sleep(0.8)
+            stopped_output = echo_once("/cmd_vel", env)
             stopped_values = linear_values(stopped_output)
             if not stopped_values or not math.isclose(
                     stopped_values[-1], 0.0, abs_tol=1e-6):
