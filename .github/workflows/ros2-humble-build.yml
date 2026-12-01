@@ -74,8 +74,12 @@ jobs:
           source /opt/ros/humble/setup.bash
           source /tmp/ros2_course_ws/install/setup.bash
           python3 scripts/smoke_test_nav_goals.py
-      - name: Smoke-test Nav2 map metadata validator
+      - name: Smoke-test Nav2 map metadata and PGM validator
         run: python3 scripts/smoke_test_nav_map_validator.py
+      - name: Smoke-test Lab 11/13 rosbag metadata validator
+        run: python3 scripts/smoke_test_rosbag_validator.py
+      - name: Smoke-test submission archive builder
+        run: python3 scripts/smoke_test_submission_packager.py
       - name: Smoke-test terminal keyboard teleoperation
         run: |
           source /opt/ros/humble/setup.bash

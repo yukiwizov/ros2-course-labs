@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Build clean, per-lab submission ZIPs from this repository."""
+import argparse
+from pathlib import Path
+import shutil
+import tempfile
+import zipfile
+
+from validate_nav_map import validate_map_yaml
+from validate_rosbag import validate_bag
+
+ROOT = Path(__file__).resolve().parents[1]
+IGNORE = shutil.ignore_patterns("build", "install", "log", "__pycache__", ".pytest_cache", "*.pyc")
+LABS = {
+    "10-30": {"label": "10月30日-ROS2通信图",
+              "packages": ["labs/10-30-ros-graph/robot_core",
+                           "labs/10-30-ros-graph/robot_monitor",
+                           "labs/10-30-ros-graph/robot_bringup"],
+              "report": "reports/10-30-ros-graph-zh.md", "screenshots": 4,
+              "map_required": False},
+    "11-06": {"label": "11月6日-Service-Action巡逻",
+              "packages": ["labs/11-06-patrol/patrol_interfaces",
+                           "labs/11-06-patrol/patrol_robot"],
+              "report": "reports/11-06-patrol-zh.md", "screenshots": 3,
+              "map_required": False},
+    "11-13": {"label": "11月13日-遥控避障离线建图",
+              "packages": ["labs/11-13-teleop-wander/robot_lab"],
+              "report": "reports/11-13-teleop-wander-mapping-zh.md", "screenshots": 4,
+              "map_required": True},
+    "11-20": {"label": "11月20日-Nav2自主导航",
+              "packages": ["labs/11-20-nav2/course_nav2", "labs/11-20-nav2/robot_nav"],
+              "report": "reports/11-20-nav2-zh.md", "screenshots": 4,
+              "map_required": True},
+    "11-27": {"label": "11月27日-Follow-bot视觉巡线",
+              "packages": ["labs/11-27-followbot/visual_follow"],
+              "report": "reports/11-27-followbot-zh.md", "screenshots": 4,
+              "map_required": False},
+}
+
+
+def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
+                  bag_dir=None, evidence_dir=None, strict=False):
+    lab = LABS[lab_key]
+    evidence_root = Path(evidence_dir).expanduser().resolve() if evidence_dir else None
+    evidence_folder = evidence_root / lab_key if evidence_root else None
+    evidence = sorted((p for p in evidence_folder.glob("*") if p.is_file()),
+                      key=lambda p: p.name) if evidence_folder and evidence_folder.is_dir() else []
+    if strict and len(evidence) < lab["screenshots"]:
+        raise ValueError(f"{lab_key} requires at least {lab['screenshots']} evidence files")
+
+    map_files = []
+    if map_dir:
+        map_root = Path(map_dir).expanduser().resolve()
+        map_files = [map_root / "map.pgm", map_root / "map.yaml"]
+        absent = [str(p) for p in map_files if not p.is_file()]
+        if absent:
+            raise ValueError("map files missing: " + ", ".join(absent))
+        validate_map_yaml(map_files[1])
+    if strict and lab["map_required"] and not map_files:
+        raise ValueError(f"{lab_key} requires --map-dir with real map.pgm and map.yaml")
+
+    bag_root = None
+    if bag_dir and lab_key == "11-13":
+        bag_root = Path(bag_dir).expanduser().resolve()
+        validate_bag(bag_root)
+
+    output_dir = Path(output_dir).expanduser().resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"{student_id}{name}-{lab_key}"
+    with tempfile.TemporaryDirectory() as temporary:
+        staging = Path(temporary) / stem
+        (staging / "src").mkdir(parents=True)
+        for package in lab["packages"]:
+            source = ROOT / package
+            if not source.is_dir():
+                raise ValueError(f"source package missing: {source}")
+            shutil.copytree(source, staging / "src" / Path(package).name, ignore=IGNORE)
+        shutil.copy2(ROOT / lab["report"], staging / "实验报告.md")
+        if lab_key == "11-27":
+            assets = ROOT / "resources/11月27日实验/followbot_course"
+            if assets.is_dir():
+                shutil.copytree(assets, staging / "followbot_course", ignore=IGNORE)
+        if map_files:
+            target = staging / "mapping_artifacts"
+            target.mkdir()
+            for item in map_files:
+                shutil.copy2(item, target / item.name)
+        if bag_root:
+            shutil.copytree(bag_root, staging / "rosbag", ignore=IGNORE)
+        if evidence:
+            target = staging / "evidence"
+            target.mkdir()
+            for index, item in enumerate(evidence, 1):
+                shutil.copy2(item, target / f"{index:02d}-{item.name}")
+
+        complete = len(evidence) >= lab["screenshots"] and (
+            not lab["map_required"] or bool(map_files))
+        status = ("材料数量检查通过；仍需人工核对报告和真实结果" if complete
+                  else "草稿：缺少真实截图或地图附件，不能直接作为最终作业提交")
+        lines = [
+            f"# {lab['label']} — 提交包检查", "",
+            f"- 学号：{student_id}", f"- 姓名：{name}", f"- 状态：{status}",
+            f"- 源码包：{len(lab['packages'])} 个", "- 报告：实验报告.md",
+            f"- 截图：{len(evidence)} / 建议至少 {lab['screenshots']} 个文件",
+            f"- 地图附件：{'已包含并通过结构预检' if map_files else ('缺失' if lab['map_required'] else '本实验不要求')}",
+            f"- rosbag：{'已包含并通过 metadata 预检' if bag_root else '未包含'}", "",
+            "提交前填写报告个人信息；将待实测项目改成真实结果；核对截图、日志和压缩包内容。",
+            "本工具不会生成或伪造地图、rosbag、Gazebo/RViz 截图或实验结果。",
+        ]
+        (staging / "提交前检查.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        archive = output_dir / f"{stem}.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+            for item in staging.rglob("*"):
+                if item.is_file():
+                    zf.write(item, item.relative_to(staging.parent))
+    return archive
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--student-id", required=True)
+    parser.add_argument("--name", required=True)
+    parser.add_argument("--lab", choices=["all", *LABS], default="all")
+    parser.add_argument("--output-dir", default="dist")
+    parser.add_argument("--map-dir", help="Directory containing real map.pgm and map.yaml")
+    parser.add_argument("--bag-dir", help="Optional real rosbag2 directory for Lab 11/13")
+    parser.add_argument("--evidence-dir", help="Directory with per-lab subfolders (10-30, 11-06, ...)")
+    parser.add_argument("--strict", action="store_true",
+                        help="Fail unless required map and minimum evidence files are supplied")
+    args = parser.parse_args()
+    selected = list(LABS) if args.lab == "all" else [args.lab]
+    for lab_key in selected:
+        archive = build_archive(lab_key, args.student_id, args.name, args.output_dir,
+                                args.map_dir, args.bag_dir, args.evidence_dir, args.strict)
+        print(archive)
+
+
+if __name__ == "__main__":
+    main()

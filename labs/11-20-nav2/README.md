@@ -92,10 +92,10 @@ Exact costmap topic names can be namespaced by the upstream launch configuration
 Run after Nav2 is active:
 
 ```bash
-ros2 run robot_nav nav_goals --ros-args -p waypoints:="[0.5, 0.0, 0.0, 1.0, 0.0, 1.57]"
+ros2 run robot_nav nav_goals --ros-args -p use_sim_time:=true -p waypoints:="[0.5, 0.0, 0.0, 1.0, 0.0, 1.57]"
 ```
 
-The parameter is a flattened sequence of `x, y, yaw` triples in the map frame. Replace the sample coordinates with reachable positions on the actual map. The node provides:
+The node must use the same ROS clock as Nav2. In Gazebo, keep `-p use_sim_time:=true`; otherwise the goal timestamp can be in wall-clock time while Nav2 and TF use simulation time. The parameter is a flattened sequence of `x, y, yaw` triples in the map frame. Replace the sample coordinates with reachable positions on the actual map. The node provides:
 
 - `build_goal(x, y, yaw)`: constructs a `PoseStamped` goal and yaw quaternion.
 - `feedback_cb(feedback)`: reports navigation feedback while a goal is active.
@@ -127,4 +127,4 @@ sudo apt install python3-yaml
 python3 scripts/validate_nav_map.py ~/lab3_ws/map.yaml
 ```
 
-The checker verifies that the YAML exists, its referenced PGM exists (relative paths are resolved against the YAML directory), resolution is positive, origin contains three finite values, occupancy thresholds are ordered and within [0, 1], and `negate` is 0 or 1. It does not certify map quality or replace loading the map in Nav2.
+The checker verifies YAML metadata, the referenced image path, positive resolution, a three-number origin, ordered occupancy thresholds, `negate`/`mode`, and PGM structure (P2/P5 header, dimensions and pixel-data length). It does not certify map quality or replace loading the map in Nav2.

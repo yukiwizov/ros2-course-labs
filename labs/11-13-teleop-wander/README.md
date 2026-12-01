@@ -74,6 +74,7 @@ ros2 bag record -o scan_demo /scan /tf /tf_static /odom
 
 ```bash
 ros2 bag info scan_demo
+python3 scripts/validate_rosbag.py scan_demo
 ```
 
 关闭 Gazebo 和遥控节点，启动 SLAM Toolbox 与 RViz：
@@ -83,7 +84,7 @@ ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true
 rviz2 --ros-args -p use_sim_time:=true
 ```
 
-RViz 的 Fixed Frame 设为 `map`，添加 Map（`/map`）和 LaserScan（`/scan`）。另一个终端回放：
+RViz 的 Fixed Frame 设为 `map`，添加 Map（`/map`）和 LaserScan（`/scan`）。SLAM Toolbox 和 RViz 都要使用仿真时间；`ros2 bag play --clock=20` 会在回放时发布 `/clock`，录包列表本身不需要包含 `/clock`。另一个终端回放：
 
 ```bash
 ros2 bag play --clock=20 scan_demo
@@ -96,8 +97,21 @@ mkdir -p ~/lab3_ws
 ros2 run nav2_map_server map_saver_cli -f ~/lab3_ws/map
 ```
 
-应生成 `~/lab3_ws/map.pgm` 和 `~/lab3_ws/map.yaml`。提交前将真实生成的两个文件、rosbag（若课程要求）和 RViz 截图归档；不要提交 build/install/log。
+应生成 `~/lab3_ws/map.pgm` 和 `~/lab3_ws/map.yaml`。运行 `python3 scripts/validate_nav_map.py ~/lab3_ws/map.yaml` 检查 YAML、相对图片路径及 PGM 结构。提交前将真实生成的两个文件、rosbag（若课程要求）和 RViz 截图归档；不要提交 build/install/log。
 
 ## 5. 验证边界
 
 GitHub CI 只验证键位映射、加速度限幅、LaserScan 前向扇区筛选、无效/未知测距时的安全停车和避障状态切换。Gazebo 键盘驾驶、真实避障行为、bag 录制与 SLAM 地图质量必须在课程 ROS 2 环境实测。
+
+
+## Bag 与地图预检工具
+
+在仓库根目录运行：
+
+```bash
+sudo apt install python3-yaml
+python3 scripts/validate_rosbag.py ~/lab3_ws/scan_demo
+python3 scripts/validate_nav_map.py ~/lab3_ws/map.yaml
+```
+
+rosbag 检查器会核对 `/scan`、`/tf`、`/tf_static`、`/odom` 的类型、消息数量及 bag 数据文件是否存在；地图检查器会解析 PGM 头部和像素数据长度。它们只做结构预检，不代表 SLAM 回放成功或地图几何质量合格。

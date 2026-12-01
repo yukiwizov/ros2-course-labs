@@ -73,6 +73,7 @@ ros2 topic echo /cmd_vel
 ```bash
 ros2 bag record -o scan_demo /scan /tf /tf_static /odom
 ros2 bag info scan_demo
+python3 scripts/validate_rosbag.py scan_demo
 ```
 
 慢速驾驶并覆盖场地，重复经过同一区域以形成回环。
@@ -83,7 +84,9 @@ ros2 bag info scan_demo
 ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true
 rviz2 --ros-args -p use_sim_time:=true
 ros2 bag play --clock=20 scan_demo
+# 回放结束后保持 SLAM Toolbox 运行
 ros2 run nav2_map_server map_saver_cli -f ~/lab3_ws/map
+python3 scripts/validate_nav_map.py ~/lab3_ws/map.yaml
 ```
 
 RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
@@ -98,9 +101,9 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | 无 LaserScan、扫描超时或前方无有效测距时的零速度保护 | GitHub Actions：通过（无效/未知扫描与超时合成测试） |
 | Gazebo 中键盘驾驶 | （待在课程环境实测） |
 | Gazebo 中障碍物检测与避障 | （待在课程环境实测） |
-| rosbag 录制及话题完整性 | （待填写实际 bag 信息） |
+| rosbag 录制及话题完整性 | （待填写实际 bag 信息；可用 validate_rosbag.py 预检 topic 类型、消息数和数据文件） |
 | SLAM Toolbox 离线建图 | （待在课程环境实测） |
-| map.pgm / map.yaml 保存 | （待附真实文件） |
+| map.pgm / map.yaml 保存及 PGM 结构预检 | （待附真实文件；可用 validate_nav_map.py 检查） |
 
 **截图 1：** 键盘遥控时的 Gazebo 与 /cmd_vel 输出  
 **截图 2：** Wanderbot 接近障碍物时的避障过程  
