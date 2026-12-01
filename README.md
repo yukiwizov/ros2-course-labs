@@ -6,32 +6,43 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 
 - Ubuntu 22.04
 - ROS 2 Humble
-- Gazebo Classic where required by the individual lab
+- TurtleBot3 Waffle
+- Gazebo Classic / Nav2 where required by the individual lab
 
 ## Repository structure
 
 ```text
 .
 ├── docs/                 # Course-wide setup and experiment index
-├── labs/                 # Individual experiments
-├── scripts/              # Environment checks and helper scripts
-└── README.md
+├── labs/
+│   ├── 10-30-ros-graph/  # Workspaces, namespaces, topics, multi-robot graph
+│   ├── 11-06-patrol/     # Custom service/action patrol controller
+│   ├── 11-20-nav2/       # Map-based Nav2 workflow
+│   └── 11-27-followbot/  # Camera-based yellow-line follower
+└── scripts/              # Environment checks and helper scripts
 ```
 
-## Experiments
+## Current implementation status
 
-The experiment list and implementation status will be recorded in [docs/experiment-index.md](docs/experiment-index.md). Only requirements confirmed from the course handouts will be treated as authoritative.
+- **10/30**: namespace-aware publisher/subscriber example and two-namespace launch file committed.
+- **11/6**: `Patrol.action`, `SwitchMode.srv`, and a waypoint patrol controller with keyboard mode switching committed.
+- **11/20**: Nav2 workflow and verification scaffold documented; map and custom parameters remain assignment-specific.
+- **11/27**: HSV yellow-line follower, debug image publishers, launch file, and safe-stop watchdog committed.
+
+See [docs/experiment-index.md](docs/experiment-index.md) for scope and verification state.
+
+## Environment diagnostic
+
+```bash
+bash scripts/check_environment.sh
+```
 
 ## Verification policy
 
-Each lab will distinguish between:
+Each lab distinguishes between:
 - source code implemented;
 - build or static checks passed;
 - runtime or simulation tested;
 - evidence captured.
 
-A check is not marked as passed unless it has actually been run and its result recorded.
-
-## Current status
-
-Repository scaffold initialized. Detailed lab requirements are being collected before implementing the remaining experiments.
+A check is not marked as passed unless it has actually been run and its result recorded. No simulation results or screenshots are fabricated.
