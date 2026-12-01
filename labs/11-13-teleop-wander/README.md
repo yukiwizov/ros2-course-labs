@@ -1,0 +1,103 @@
+# 11/13：键盘遥控、Wanderbot 与离线建图
+
+本实验按原始讲义分为三部分。ROS 包位于 `robot_lab/`，运行时依赖 TurtleBot3 Waffle、ROS 2 Humble 和 Gazebo Classic。
+
+## 1. 构建
+
+```bash
+source /opt/ros/humble/setup.bash
+cd ~/lab3_ws
+colcon build --symlink-install --packages-select robot_lab
+source install/setup.bash
+```
+
+## 2. 键盘遥控
+
+终端 A（保持焦点在该终端）：
+
+```bash
+ros2 run robot_lab key_publisher
+```
+
+终端 B：
+
+```bash
+ros2 run robot_lab keys_to_twist
+```
+
+按键：`w` 前进、`x` 后退、`a` 左转、`d` 右转、`s` 停止。节点以 10 Hz 发布速度，线速度/角速度分别经过加速度限幅。参数示例：
+
+```bash
+ros2 run robot_lab keys_to_twist --ros-args \
+  -p linear_scale:=0.1 -p angular_scale:=0.4 \
+  -p linear_accel:=0.1 -p angular_accel:=0.3
+```
+
+监控：
+
+```bash
+timeout 5 ros2 topic hz /cmd_vel
+timeout 5 ros2 topic echo /keys
+```
+
+## 3. Wanderbot 自动避障
+
+停止键盘遥控节点后运行：
+
+```bash
+ros2 run robot_lab wander
+```
+
+节点订阅 `/scan`，取正前方默认 ±15° 范围内有效测距的最小值。小于 `safe_distance`（默认 0.8 m）或前进超过 `forward_seconds`（默认 30 s）时转入原地旋转；旋转达到 `spin_seconds`（默认 3 s）后恢复前进。所有速度参数均可通过 ROS 参数调整。
+
+```bash
+ros2 param set /wander safe_distance 0.5
+ros2 topic echo /cmd_vel
+```
+
+## 4. rosbag 离线建图
+
+这一步必须使用真实 Gazebo 传感器数据，CI 不会伪造地图。先启动 TurtleBot3 仿真：
+
+```bash
+export TURTLEBOT3_MODEL=waffle
+ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
+```
+
+确认 `/scan`、`/odom`、`/tf`、`/tf_static` 正常后，启动键盘遥控并慢速覆盖场地、重复经过同一区域，同时录包：
+
+```bash
+ros2 bag record -o scan_demo /scan /tf /tf_static /odom
+```
+
+结束录制后检查：
+
+```bash
+ros2 bag info scan_demo
+```
+
+关闭 Gazebo 和遥控节点，启动 SLAM Toolbox 与 RViz：
+
+```bash
+ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true
+rviz2 --ros-args -p use_sim_time:=true
+```
+
+RViz 的 Fixed Frame 设为 `map`，添加 Map（`/map`）和 LaserScan（`/scan`）。另一个终端回放：
+
+```bash
+ros2 bag play --clock=20 scan_demo
+```
+
+回放完成后保持 SLAM Toolbox 运行并保存地图：
+
+```bash
+mkdir -p ~/lab3_ws
+ros2 run nav2_map_server map_saver_cli -f ~/lab3_ws/map
+```
+
+应生成 `~/lab3_ws/map.pgm` 和 `~/lab3_ws/map.yaml`。提交前将真实生成的两个文件、rosbag（若课程要求）和 RViz 截图归档；不要提交 build/install/log。
+
+## 5. 验证边界
+
+GitHub CI 只验证键位映射、加速度限幅、LaserScan 前向扇区筛选和避障状态切换。Gazebo 键盘驾驶、真实避障行为、bag 录制与 SLAM 地图质量必须在课程 ROS 2 环境实测。
