@@ -39,7 +39,7 @@
 
 ### 3. 离线建图数据流
 
-录制输入为 `/scan`、`/tf`、`/tf_static`、`/odom`。其中 LaserScan 提供环境测距，TF 提供传感器与机器人坐标系关系，里程计提供运动估计。SLAM Toolbox 回放处理 bag 并发布 `/map)，最终由 `map_saver_cli` 保存 PGM 栅格图及 YAML 元数据。
+录制输入为 `/scan`、`/tf`、`/tf_static`、`/odom`。其中 LaserScan 提供环境测距，TF 提供传感器与机器人坐标系关系，里程计提供运动估计。SLAM Toolbox 回放处理 bag 并发布 `/map`，最终由 `map_saver_cli` 保存 PGM 栅格图及 YAML 元数据。
 
 ## 三、实验步骤与命令
 
