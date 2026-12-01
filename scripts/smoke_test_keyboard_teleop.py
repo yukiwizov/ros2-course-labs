@@ -165,16 +165,28 @@ def test_patrol_keyboard_teleop(executor, env):
                 lambda msg, _t: math.isclose(msg.linear.x, 0.20, abs_tol=1e-6),
                 timeout=3.0)
 
+            os.write(master_fd, b"a")
+            wait_for_message(
+                probe,
+                lambda msg, _t: (
+                    math.isclose(msg.linear.y, 0.20, abs_tol=1e-6)
+                    and abs(msg.angular.z) <= 1e-6
+                ),
+                timeout=3.0)
+
             # A single W key event must time out to a zero Twist.
+            os.write(master_fd, b"w")
+            start_time = time.monotonic()
             wait_for_message(
                 probe,
                 lambda msg, timestamp: (
                     timestamp >= start_time + 0.7
                     and abs(msg.linear.x) <= 1e-6
+                    and abs(msg.linear.y) <= 1e-6
                     and abs(msg.angular.z) <= 1e-6
                 ),
                 timeout=2.0)
-            print("patrol keyboard teleop smoke test passed: PTY input and key-timeout stop.")
+            print("patrol keyboard teleop smoke test passed: planar PTY input and key-timeout stop.")
         finally:
             stop_process(teleop, master_fd)
             if master_fd is not None:
