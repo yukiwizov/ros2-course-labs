@@ -23,15 +23,19 @@ jobs:
           cp -a labs/11-06-patrol/patrol_robot /tmp/ros2_course_ws/src/
           cp -a labs/11-20-nav2/course_nav2 /tmp/ros2_course_ws/src/
           cp -a labs/11-27-followbot/visual_follow /tmp/ros2_course_ws/src/
-      - name: Install ROS dependencies
+      - name: Install source-build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ros-humble-cv-bridge ros-humble-turtlebot3-navigation2 python3-opencv python3-numpy
+          sudo apt-get install -y ros-humble-cv-bridge python3-opencv python3-numpy
           source /opt/ros/humble/setup.bash
           cd /tmp/ros2_course_ws
           rosdep update
-          rosdep install --from-paths src --ignore-src -r -y
-      - name: Build all implemented packages
+          # Nav2 is an execution-time dependency of the launch wrapper. Its
+          # upstream binary package currently pulls an unavailable Ubuntu
+          # libunwind development dependency on this runner image. The wrapper
+          # itself can still be built without installing the Nav2 runtime.
+          rosdep install --from-paths src --ignore-src -r -y --skip-keys="turtlebot3_navigation2"
+      - name: Build all source packages
         run: |
           source /opt/ros/humble/setup.bash
           cd /tmp/ros2_course_ws
