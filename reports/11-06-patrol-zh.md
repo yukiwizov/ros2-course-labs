@@ -1,0 +1,63 @@
+# 实验报告：巡逻机器人 Service 与 Action
+
+**姓名：**（填写）  
+**学号：**（填写）  
+**实验日期：**（填写）  
+**环境：** Ubuntu 22.04 / ROS 2 Humble（以实际环境为准）
+
+## 一、实验目的
+
+1. 使用自定义接口定义 ROS 2 Service 和 Action。
+2. 实现机器人自动巡逻与键盘控制模式切换。
+3. 理解 Action 的目标、反馈、结果，以及任务取消机制。
+
+## 二、接口设计
+
+接口包：`labs/11-06-patrol/patrol_interfaces/`
+
+- `Patrol.action`：Goal 为 waypoint 列表（`geometry_msgs/Point[]`）；Feedback 用于报告已到达的 waypoint；Result 报告任务是否成功。
+- `SwitchMode.srv`：Request 为 `bool keyboard_control`；Response 为描述切换结果的 `string message`。
+
+请以仓库接口定义文件为准核对字段名称和顺序。
+
+## 三、节点设计
+
+机器人节点位于 `labs/11-06-patrol/patrol_robot/`，主要职责包括：
+- 订阅里程计以估计机器人位姿；
+- 通过 Action Server 接收巡逻 waypoint 并输出速度指令；
+- 通过 Service 切换自动巡逻与键盘控制模式；
+- 在里程计或遥控输入超时等异常情况下采取停车保护；
+- 拒绝与当前模式冲突或重复提交的巡逻目标。
+
+## 四、实验步骤
+
+1. 构建接口包和机器人包，并 source 工作空间。
+2. 启动仿真机器人及巡逻节点。
+3. 检查 Action 与 Service 是否可见：`ros2 action list`、`ros2 service list`。
+4. 调用模式切换 Service，分别测试自动模式与键盘模式。
+5. 发送包含多个 waypoint 的巡逻 Action Goal，观察 Feedback 和 Result。
+6. 在任务执行中测试取消目标、重复目标提交及模式切换。
+7. 测试里程计中断或遥控输入停止时是否安全停车。
+
+## 五、结果记录
+
+| 测试项 | 实际结果 |
+|---|---|
+| 自定义接口成功构建 | （填写） |
+| Service 模式切换 | （填写） |
+| Action waypoint 执行与反馈 | （填写） |
+| Action 取消后停车 | （填写） |
+| 重复 Goal 被正确处理 | （填写） |
+| 输入/里程计超时保护 | （填写） |
+
+**截图 1：** Service 调用及响应（插入真实截图）  
+**截图 2：** Action Goal、Feedback 与 Result（插入真实截图）  
+**截图 3：** Gazebo 巡逻过程（插入真实截图）
+
+## 六、问题与分析
+
+（记录坐标系、里程计误差、速度控制、Action 并发或取消行为方面的问题。）
+
+## 七、实验总结
+
+（结合实际测试讨论 Service 与 Action 的适用场景，以及异常情况下的安全处理。）
