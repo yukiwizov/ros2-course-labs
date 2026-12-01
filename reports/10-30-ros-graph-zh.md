@@ -125,7 +125,8 @@ rqt_graph
 |---|---|
 | 工作空间与三个功能包构建成功 | GitHub CI：通过（9 个源码包整体构建） |
 | 双机器人 ROS graph 与 String 消息 headless smoke test | GitHub CI：通过 |
-| PTY 键盘输入、Part 4.1 单独控制 robot 1、跨 namespace `/robot_1` → `/robot_2` remap | GitHub Actions：通过 |\n| 单一 Twist 输入同时转发至 `/robot_1/cmd_vel` 与 `/robot_2/cmd_vel` | GitHub Actions：通过；单输入成功到达两个命令话题 |
+| PTY 键盘输入、Part 4.1 单独控制 robot 1、跨 namespace `/robot_1` → `/robot_2` remap | GitHub Actions：通过 |
+| 单一 Twist 输入同时转发至 `/robot_1/cmd_vel` 与 `/robot_2/cmd_vel` | GitHub Actions：通过；单输入成功到达两个命令话题 |
 | 交互式 teleop 及真实底盘运动 | （仍需在课程环境测试） |
 | 单机器人节点和话题正确 | （填写） |
 | 双机器人命名空间隔离 | （填写） |
