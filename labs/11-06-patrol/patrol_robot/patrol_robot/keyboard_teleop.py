@@ -55,8 +55,8 @@ def main(args=None):
             ready, _, _ = select.select([stdin_fd], [], [], 0.05)
             if ready:
                 key = os.read(stdin_fd, 1).decode('utf-8', errors='ignore').lower()
-            if not key:
-                continue
+                if not key:
+                    continue
                 if key == 'q':
                     break
                 current = Twist()
