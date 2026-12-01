@@ -43,13 +43,14 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
     lab = LABS[lab_key]
     evidence_root = Path(evidence_dir).expanduser().resolve() if evidence_dir else None
     evidence_folder = evidence_root / lab_key if evidence_root else None
-    evidence = sorted((p for p in evidence_folder.glob("*") if p.is_file()\n                       and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")),
+    evidence = sorted((p for p in evidence_folder.glob("*") if p.is_file()
+                       and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")),
                       key=lambda p: p.name) if evidence_folder and evidence_folder.is_dir() else []
     if strict and len(evidence) < lab["screenshots"]:
         raise ValueError(f"{lab_key} requires at least {lab['screenshots']} evidence files")
 
     map_files = []
-    if map_dir:
+    if map_dir and lab["map_required"]:
         map_root = Path(map_dir).expanduser().resolve()
         map_files = [map_root / "map.pgm", map_root / "map.yaml"]
         absent = [str(p) for p in map_files if not p.is_file()]
