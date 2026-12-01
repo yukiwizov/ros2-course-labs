@@ -114,8 +114,8 @@ class PatrolNode(Node):
             self._keyboard_mode = bool(request.keyboard_control)
             self._last_teleop_time = None
             mode = 'keyboard' if self._keyboard_mode else 'automatic'
-            if self._keyboard_mode:
-                self.publish_stop()
+            # Clear any command from the previous controller on every switch.
+            self.publish_stop()
         response.message = f'Control mode switched to {mode}.'
         self.get_logger().info(response.message)
         return response
