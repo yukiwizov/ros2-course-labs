@@ -55,4 +55,7 @@ jobs:
       - name: Smoke-test ROS graph and patrol action/service
         run: bash scripts/smoke_test_ros_graph.sh && bash scripts/smoke_test_patrol.sh
       - name: Smoke-test Follow-bot visual controller
-        run: python3 scripts/smoke_test_followbot.py
+        run: |
+          source /opt/ros/humble/setup.bash
+          source /tmp/ros2_course_ws/install/setup.bash
+          python3 scripts/smoke_test_followbot.py
