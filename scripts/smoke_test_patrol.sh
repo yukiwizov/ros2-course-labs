@@ -37,13 +37,12 @@ if [ "$ready" != true ]; then
 fi
 
 sleep 1
-mode_on="$(timeout 8s ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: true}")"
+mode_on="$(timeout 8s ros2 run patrol_robot mode_switch_client --ros-args -p keyboard_control:=true 2>&1)"
 grep -qi "keyboard" <<<"$mode_on"
-mode_off="$(timeout 8s ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: false}")"
+mode_off="$(timeout 8s ros2 run patrol_robot mode_switch_client --ros-args -p keyboard_control:=false 2>&1)"
 grep -qi "automatic" <<<"$mode_off"
 
-goal_result="$(timeout 20s ros2 action send_goal /patrol patrol_interfaces/action/Patrol \
-  "{points: [{x: 0.0, y: 0.0, z: 0.0}]}" --feedback)"
-grep -qi "All patrol waypoints reached" <<<"$goal_result"
+goal_result="$(timeout 20s ros2 run patrol_robot patrol_goal_client --ros-args -p waypoints:="[0.0, 0.0]" 2>&1)"
+grep -qi "Patrol completed: All patrol waypoints reached" <<<"$goal_result"
 
-echo "Patrol smoke test passed: service mode switch and one-waypoint Action result."
+echo "Patrol smoke test passed: dedicated Service/Action clients and one-waypoint result."
