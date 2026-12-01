@@ -32,7 +32,7 @@ sudo apt install -y ros-humble-cv-bridge python3-opencv ros-humble-rqt-image-vie
 
 ## Run
 
-Start the course Gazebo world and spawn the TurtleBot3 Waffle using the launch sequence in the course handout. Ensure `GAZEBO_MODEL_PATH` includes the course model directory, for example:
+Use the course-provided Gazebo assets at `~/followbot_course/worlds/course_ros2.world` and `~/followbot_course/models/followbot_course/`. These world/model assets are external course resources and are not fabricated or duplicated in this repository. Start the course world and spawn the TurtleBot3 Waffle using the handout's launch sequence. Ensure `GAZEBO_MODEL_PATH` includes the course model directory, for example:
 
 ```bash
 export GAZEBO_MODEL_PATH=$HOME/followbot_course/models:$GAZEBO_MODEL_PATH
@@ -71,4 +71,4 @@ If camera throughput is below the lab's required rate, inspect the Waffle camera
 
 ## Verification status
 
-Source implementation has been committed. Build and Gazebo runtime checks have not been run in the user's Ubuntu environment, so no simulation or screenshot check is marked as passed.
+Source package build and the CI synthetic-image smoke test passed. The test verifies right-of-center yellow-line steering and zero velocity on line loss. The course Gazebo world/model, Waffle camera stream, closed-loop tracking, Move/Rotate disturbance recovery, and screenshots still require verification in the target Ubuntu environment.
