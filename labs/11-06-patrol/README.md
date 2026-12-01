@@ -3,7 +3,7 @@
 This implementation uses two ROS 2 packages:
 
 - `patrol_interfaces`: custom `Patrol.action` and `SwitchMode.srv`.
-- `patrol_robot`: waypoint patrol action server, mode-switch service, keyboard command relay, and 1 Hz pose/mode status publishers.
+- `patrol_robot`: waypoint patrol action server, mode-switch service, dedicated Action/Service clients, keyboard command publisher, and 1 Hz pose/mode/distance status.
 
 ## Interfaces
 
@@ -70,7 +70,7 @@ ros2 run patrol_robot patrol_node
 Switch to keyboard control:
 
 ```bash
-ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: true}"
+ros2 run patrol_robot mode_switch_client --ros-args -p keyboard_control:=true
 ```
 
 In a separate interactive terminal, start the included keyboard node:
@@ -84,7 +84,7 @@ Hold W/S to move along the X axis and A/D to move left/right along the Y axis; s
 Switch back to automatic mode:
 
 ```bash
-ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: false}"
+ros2 run patrol_robot mode_switch_client --ros-args -p keyboard_control:=false
 ```
 
 In keyboard mode, `patrol_keyboard_teleop` publishes to `/teleop/cmd_vel`. In automatic mode, those commands are ignored.
@@ -92,7 +92,7 @@ In keyboard mode, `patrol_keyboard_teleop` publishes to `/teleop/cmd_vel`. In au
 Send a patrol goal (example points are in the odom frame; adjust to the simulator's reachable area):
 
 ```bash
-ros2 action send_goal /patrol patrol_interfaces/action/Patrol "{points: [{x: 1.0, y: 0.0, z: 0.0}, {x: 1.0, y: 1.0, z: 0.0}, {x: 0.0, y: 1.0, z: 0.0}]}" --feedback
+ros2 run patrol_robot patrol_goal_client --ros-args \\\n  -p waypoints:="[1.0, 0.0, 1.0, 1.0, 0.0, 1.0]"
 ```
 
 ## Safety and limitations
