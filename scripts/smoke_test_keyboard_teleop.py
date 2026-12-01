@@ -63,7 +63,7 @@ def wait_for_message(probe, predicate, timeout=5.0):
             if predicate(message, timestamp):
                 return message, timestamp
         time.sleep(0.02)
-    raise AssertionError(f"No matching Twist received on {probe.subscription.topic_name}")
+    raise AssertionError("No matching Twist message was received before timeout")
 
 
 def wait_for_service(env, service_name):
