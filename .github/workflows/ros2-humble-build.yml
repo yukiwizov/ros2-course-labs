@@ -49,6 +49,11 @@ jobs:
           colcon build --symlink-install
       - name: Smoke-test ROS graph and patrol action/service
         run: bash scripts/smoke_test_ros_graph.sh && bash scripts/smoke_test_patrol.sh
+      - name: Smoke-test one-to-many dual-robot teleop
+        run: |
+          source /opt/ros/humble/setup.bash
+          source /tmp/ros2_course_ws/install/setup.bash
+          python3 scripts/smoke_test_teleop_fanout.py
       - name: Smoke-test 11/13 teleop mapping and Wanderbot controller
         run: |
           source /opt/ros/humble/setup.bash
