@@ -46,6 +46,7 @@ class PatrolNode(Node):
         self.declare_parameter('max_angular_speed', 1.2)
         self.declare_parameter('position_tolerance', 0.12)
         self.declare_parameter('odom_timeout', 2.0)
+        self.declare_parameter('teleop_timeout', 0.5)
 
         p = self.get_parameter
         self.linear_speed = float(p('linear_speed').value)
@@ -53,13 +54,14 @@ class PatrolNode(Node):
         self.max_angular_speed = float(p('max_angular_speed').value)
         self.position_tolerance = float(p('position_tolerance').value)
         self.odom_timeout = float(p('odom_timeout').value)
+        self.teleop_timeout = float(p('teleop_timeout').value)
 
         self._lock = threading.RLock()
         self._keyboard_mode = False
         self._pose = None
         self._yaw = 0.0
         self._last_odom_time = None
-        self._last_cmd_time = time.monotonic()
+        self._last_teleop_time = None
 
         group = ReentrantCallbackGroup()
         self.cmd_pub = self.create_publisher(
@@ -104,12 +106,13 @@ class PatrolNode(Node):
         with self._lock:
             if not self._keyboard_mode:
                 return
+            self._last_teleop_time = time.monotonic()
             self.cmd_pub.publish(msg)
-            self._last_cmd_time = time.monotonic()
 
     def switch_mode(self, request, response):
         with self._lock:
             self._keyboard_mode = bool(request.keyboard_control)
+            self._last_teleop_time = None
             mode = 'keyboard' if self._keyboard_mode else 'automatic'
             if self._keyboard_mode:
                 self.publish_stop()
@@ -133,12 +136,12 @@ class PatrolNode(Node):
 
     def publish_stop(self):
         self.cmd_pub.publish(Twist())
-        self._last_cmd_time = time.monotonic()
 
     def odom_is_fresh(self):
         with self._lock:
             stamp = self._last_odom_time
-        return stamp is not None and (time.monotonic() - stamp) <= self.odom_timeout
+        return stamp is not None and (
+            time.monotonic() - stamp) <= self.odom_timeout
 
     def execute_patrol(self, goal_handle):
         result = Patrol.Result()
@@ -203,7 +206,6 @@ class PatrolNode(Node):
                         command.linear.x = min(
                             self.linear_speed, 0.6 * distance)
                     self.cmd_pub.publish(command)
-                    self._last_cmd_time = time.monotonic()
                     time.sleep(0.05)
 
             self.publish_stop()
@@ -233,6 +235,17 @@ class PatrolNode(Node):
 
     def watchdog(self):
         if not self.odom_is_fresh():
+            self.publish_stop()
+            return
+
+        with self._lock:
+            keyboard_mode = self._keyboard_mode
+            last_teleop = self._last_teleop_time
+
+        if keyboard_mode and (
+            last_teleop is None
+            or time.monotonic() - last_teleop > self.teleop_timeout
+        ):
             self.publish_stop()
 
 
