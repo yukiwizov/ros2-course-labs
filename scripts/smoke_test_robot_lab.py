@@ -35,9 +35,14 @@ def main():
         node.scan_cb(scan)
         assert math.isclose(node.range_ahead, 0.55, abs_tol=1e-6)
 
+        # A fresh scan with no valid front readings must fail safe, not
+        # interpret unknown space as an infinitely distant obstacle.
         scan.ranges = [float('nan')] * 181
         node.scan_cb(scan)
-        assert math.isinf(node.range_ahead)
+        assert math.isnan(node.range_ahead)
+        previous_state = node.driving_forward
+        node.timer_cb()
+        assert node.driving_forward == previous_state
 
         scan.ranges = [float('inf')] * 181
         scan.ranges[90] = 0.5
@@ -52,7 +57,7 @@ def main():
         node.last_scan_time = time.monotonic() - 1.0
         node.timer_cb()
         assert not node.scan_is_fresh(), 'stale LaserScan must be detected'
-        print('11/13 robot_lab smoke test passed: keys, ramp, scan sector and FSM.')
+        print('11/13 robot_lab smoke test passed: keys, ramp, valid scan, unknown scan and FSM.')
     finally:
         node.destroy_node()
         rclpy.shutdown()
