@@ -27,18 +27,22 @@
 - 通过 Action Server 接收巡逻 waypoint 并输出二维平面速度指令；另有 `patrol_goal_client` 负责提交目标并打印 feedback/result；
 - 通过 Service 切换自动巡逻与键盘控制模式，并由 `mode_switch_client` 作为服务客户端发送切换请求；
 - 通过 `patrol_keyboard_teleop` 终端节点发布 `/teleop/cmd_vel`，支持 WASD、空格停车和 Q 退出；
-- 将机器人建模为二维平面上的点，自动模式按固定速度沿当前位置到目标点的方向移动，不使用角速度；手动模式用 X/Y 方向速度表示上下左右；\n- 手动模式暂停当前 Action 的 waypoint 进度，切回自动模式后从当前里程计位置继续；\n- 每秒输出二维坐标、当前模式和累计里程；\n- 在里程计或遥控输入超时等异常情况下采取停车保护；
-- 拒绝与当前模式冲突或重复提交的巡逻目标。
+- 将机器人建模为二维平面上的点，自动模式按固定速度沿当前位置到目标点的方向移动，不使用角速度；手动模式用 X/Y 方向速度表示上下左右；
+- 手动模式暂停当前 Action 的 waypoint 进度，切回自动模式后从当前里程计位置继续；
+- 每秒输出二维坐标、当前模式和累计里程；
+- 在里程计或遥控输入超时等异常情况下采取停车保护；
+- 拒绝重复提交的巡逻目标。
 
 ## 四、实验步骤
 
 1. 构建接口包和机器人包，并 source 工作空间。
 2. 启动仿真机器人及巡逻节点。
 3. 检查 Action 与 Service 是否可见：`ros2 action list`、`ros2 service list`。
-4. 使用 `mode_switch_client` 调用模式切换 Service；键盘模式下运行 `ros2 run patrol_robot patrol_keyboard_teleop`，测试 W/S 的 X 轴移动、A/D 的 Y 轴移动和超时停车。\n5. 使用 `patrol_goal_client` 提交多个巡逻点，观察 Action feedback/result。\n6. 在巡逻过程中切换手动模式，确认 waypoint 进度暂停；切回自动模式，确认从当前里程计位置继续。
-5. 发送包含多个 waypoint 的巡逻 Action Goal，观察 Feedback 和 Result。
-6. 在任务执行中测试取消目标、重复目标提交及模式切换。
-7. 测试里程计中断或遥控输入停止时是否安全停车。
+4. 使用 `mode_switch_client` 调用模式切换 Service；键盘模式下运行 `ros2 run patrol_robot patrol_keyboard_teleop`，测试 W/S 的 X 轴移动、A/D 的 Y 轴移动和超时停车。
+5. 使用 `patrol_goal_client` 提交多个巡逻点，观察 Action feedback/result。
+6. 在巡逻过程中切换手动模式，确认 waypoint 进度暂停；切回自动模式，确认从当前里程计位置继续。
+7. 在任务执行中测试取消目标、重复目标提交及模式切换。
+8. 测试里程计中断或遥控输入停止时是否安全停车。
 
 ## 五、结果记录
 
@@ -46,7 +50,9 @@
 |---|---|
 | 自定义接口成功构建 | GitHub CI：通过 |
 | 模式切换 Service 与单 waypoint Action（合成里程计） | GitHub CI：通过 |
-| PTY 键盘遥控与按键超时自动停车 | GitHub CI：通过 |\n| Action / Service 专用客户端 | 已新增 `patrol_goal_client`、`mode_switch_client`，等待本次 CI 验证 |\n| 二维恒速向量、零角速度、里程计累计距离 | 新增专项 CI 测试；等待本次 CI 结果 |
+| PTY 键盘遥控与按键超时自动停车 | GitHub CI：通过 |
+| Action / Service 专用客户端 | 已新增 `patrol_goal_client`、`mode_switch_client`，等待本次 CI 验证 |
+| 二维恒速向量、零角速度、里程计累计距离 | 新增专项 CI 测试；等待本次 CI 结果 |
 | Gazebo 巡逻、交互键盘遥控与取消停车 | （仍需在课程环境测试） |
 | Service 模式切换 | （填写） |
 | 键盘 teleop 输入与超时停车 | （填写） |
