@@ -51,6 +51,7 @@ class PatrolGoalClient(Node):
         if goal_handle is None or not goal_handle.accepted:
             self.get_logger().error('Patrol goal was rejected.')
             return
+        self.get_logger().info('Patrol goal accepted; waiting for result.')
 
         result_future = goal_handle.get_result_async()
         rclpy.spin_until_future_complete(self, result_future)
