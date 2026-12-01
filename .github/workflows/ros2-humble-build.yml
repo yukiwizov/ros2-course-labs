@@ -23,9 +23,13 @@ jobs:
         run: |
           mkdir -p /tmp/ros2_course_ws/src
           cp -a labs/10-30-ros-graph/course_basics /tmp/ros2_course_ws/src/
+          cp -a labs/10-30-ros-graph/robot_core /tmp/ros2_course_ws/src/
+          cp -a labs/10-30-ros-graph/robot_monitor /tmp/ros2_course_ws/src/
+          cp -a labs/10-30-ros-graph/robot_bringup /tmp/ros2_course_ws/src/
           cp -a labs/11-06-patrol/patrol_interfaces /tmp/ros2_course_ws/src/
           cp -a labs/11-06-patrol/patrol_robot /tmp/ros2_course_ws/src/
           cp -a labs/11-20-nav2/course_nav2 /tmp/ros2_course_ws/src/
+          cp -a labs/11-20-nav2/robot_nav /tmp/ros2_course_ws/src/
           cp -a labs/11-27-followbot/visual_follow /tmp/ros2_course_ws/src/
       - name: Install source-build dependencies
         run: |
@@ -34,11 +38,9 @@ jobs:
           source /opt/ros/humble/setup.bash
           cd /tmp/ros2_course_ws
           rosdep update
-          # Nav2 is an execution-time dependency of the launch wrapper. Its
-          # upstream binary package currently pulls an unavailable Ubuntu
-          # libunwind development dependency on this runner image. The wrapper
-          # itself can still be built without installing the Nav2 runtime.
-          rosdep install --from-paths src --ignore-src -r -y --skip-keys="turtlebot3_navigation2"
+          # Runtime-only navigation stacks are deliberately excluded from the
+          # source build. The Python wrapper/client packages are still built.
+          rosdep install --from-paths src --ignore-src -r -y --skip-keys="turtlebot3_navigation2 nav2_simple_commander"
       - name: Build all source packages
         run: |
           source /opt/ros/humble/setup.bash
