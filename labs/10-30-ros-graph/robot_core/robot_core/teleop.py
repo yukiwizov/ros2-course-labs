@@ -1,3 +1,4 @@
+import os
 import select
 import sys
 import termios
@@ -47,16 +48,19 @@ def main(args=None):
         rclpy.shutdown()
         return
 
-    settings = termios.tcgetattr(sys.stdin)
+    stdin_fd = sys.stdin.fileno()
+    settings = termios.tcgetattr(stdin_fd)
     print(HELP, flush=True)
     try:
-        tty.setraw(sys.stdin.fileno())
+        tty.setraw(stdin_fd)
         while rclpy.ok():
-            ready, _, _ = select.select([sys.stdin], [], [], 0.1)
+            ready, _, _ = select.select([stdin_fd], [], [], 0.1)
             if not ready:
                 rclpy.spin_once(node, timeout_sec=0.0)
                 continue
-            key = sys.stdin.read(1).lower()
+            key = os.read(stdin_fd, 1).decode('utf-8', errors='ignore').lower()
+            if not key:
+                continue
             if key == 'q':
                 break
             node.publish_key(key)
@@ -65,7 +69,7 @@ def main(args=None):
         pass
     finally:
         node.publisher.publish(Twist())
-        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, settings)
+        termios.tcsetattr(stdin_fd, termios.TCSADRAIN, settings)
         node.destroy_node()
         rclpy.shutdown()
 

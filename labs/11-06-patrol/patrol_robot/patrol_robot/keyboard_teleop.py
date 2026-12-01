@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Terminal keyboard teleop publishing to the patrol node's teleop input."""
 
+import os
 import select
 import sys
 import termios
@@ -43,16 +44,19 @@ def main(args=None):
         rclpy.shutdown()
         return
 
-    settings = termios.tcgetattr(sys.stdin)
+    stdin_fd = sys.stdin.fileno()
+    settings = termios.tcgetattr(stdin_fd)
     current = Twist()
     last_key_time = 0.0
     print('W/S forward/back, A/D rotate, space stop, Q quit', flush=True)
     try:
-        tty.setraw(sys.stdin.fileno())
+        tty.setraw(stdin_fd)
         while rclpy.ok():
-            ready, _, _ = select.select([sys.stdin], [], [], 0.05)
+            ready, _, _ = select.select([stdin_fd], [], [], 0.05)
             if ready:
-                key = sys.stdin.read(1).lower()
+                key = os.read(stdin_fd, 1).decode('utf-8', errors='ignore').lower()
+            if not key:
+                continue
                 if key == 'q':
                     break
                 current = Twist()
@@ -75,7 +79,7 @@ def main(args=None):
         pass
     finally:
         node.publish_stop()
-        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, settings)
+        termios.tcsetattr(stdin_fd, termios.TCSADRAIN, settings)
         node.destroy_node()
         rclpy.shutdown()
 
