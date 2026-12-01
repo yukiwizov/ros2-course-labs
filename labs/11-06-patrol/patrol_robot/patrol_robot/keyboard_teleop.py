@@ -20,15 +20,13 @@ class KeyboardTeleop(Node):
         super().__init__('patrol_keyboard_teleop')
         self.declare_parameter('teleop_topic', '/teleop/cmd_vel')
         self.declare_parameter('linear_speed', 0.20)
-        self.declare_parameter('angular_speed', 0.90)
         self.declare_parameter('key_timeout', 0.65)
         self.publisher = self.create_publisher(
             Twist, str(self.get_parameter('teleop_topic').value), 10)
         self.linear_speed = float(self.get_parameter('linear_speed').value)
-        self.angular_speed = float(self.get_parameter('angular_speed').value)
         self.key_timeout = float(self.get_parameter('key_timeout').value)
         self.get_logger().info(
-            'W/S forward/back, A/D rotate, space stop, Q quit; '
+            'W/S forward/back, A/D left/right, space stop, Q quit; '
             f'publishing to {self.get_parameter("teleop_topic").value}')
 
     def publish_stop(self):
@@ -48,7 +46,7 @@ def main(args=None):
     settings = termios.tcgetattr(stdin_fd)
     current = Twist()
     last_key_time = 0.0
-    print('W/S forward/back, A/D rotate, space stop, Q quit', flush=True)
+    print('W/S forward/back, A/D left/right, space stop, Q quit', flush=True)
     try:
         tty.setraw(stdin_fd)
         while rclpy.ok():
@@ -65,9 +63,9 @@ def main(args=None):
                 elif key == 's':
                     current.linear.x = -node.linear_speed
                 elif key == 'a':
-                    current.angular.z = node.angular_speed
+                    current.linear.y = node.linear_speed
                 elif key == 'd':
-                    current.angular.z = -node.angular_speed
+                    current.linear.y = -node.linear_speed
                 last_key_time = time.monotonic()
 
             if (last_key_time == 0.0
