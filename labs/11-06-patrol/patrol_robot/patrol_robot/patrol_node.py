@@ -58,6 +58,7 @@ class PatrolNode(Node):
 
         self._lock = threading.RLock()
         self._keyboard_mode = False
+        self._goal_active = False
         self._pose = None
         self._yaw = 0.0
         self._last_odom_time = None
@@ -129,6 +130,13 @@ class PatrolNode(Node):
                 self.get_logger().warning(
                     'Rejected patrol goal while keyboard mode is active.')
                 return GoalResponse.REJECT
+            if self._goal_active:
+                self.get_logger().warning(
+                    'Rejected patrol goal: another goal is already active.')
+                return GoalResponse.REJECT
+            # Reserve the controller before accepting, preventing two action
+            # executions from publishing competing velocity commands.
+            self._goal_active = True
         return GoalResponse.ACCEPT
 
     def cancel_callback(self, _goal_handle):
@@ -148,15 +156,16 @@ class PatrolNode(Node):
         feedback = Patrol.Feedback()
         points = list(goal_handle.request.points)
 
-        if not self.odom_is_fresh():
-            goal_handle.abort()
-            result.success = False
-            result.message = 'No fresh odometry; patrol aborted for safety.'
-            self.publish_stop()
-            return result
-
-        self.get_logger().info(f'Starting patrol with {len(points)} waypoints.')
         try:
+            if not self.odom_is_fresh():
+                goal_handle.abort()
+                result.success = False
+                result.message = (
+                    'No fresh odometry; patrol aborted for safety.')
+                return result
+
+            self.get_logger().info(
+                f'Starting patrol with {len(points)} waypoints.')
             for index, target in enumerate(points):
                 while rclpy.ok():
                     if goal_handle.is_cancel_requested:
@@ -173,13 +182,15 @@ class PatrolNode(Node):
                     if keyboard_mode:
                         goal_handle.abort()
                         result.success = False
-                        result.message = 'Patrol interrupted: keyboard mode enabled.'
+                        result.message = (
+                            'Patrol interrupted: keyboard mode enabled.')
                         return result
 
                     if pose is None or not self.odom_is_fresh():
                         goal_handle.abort()
                         result.success = False
-                        result.message = 'Odometry timed out; robot stopped.'
+                        result.message = (
+                            'Odometry timed out; robot stopped.')
                         return result
 
                     dx = target.x - pose.position.x
@@ -189,7 +200,8 @@ class PatrolNode(Node):
                     if distance <= self.position_tolerance:
                         feedback.reached_index = index
                         feedback.reached_point = target
-                        feedback.status = f'Reached waypoint {index + 1}/{len(points)}'
+                        feedback.status = (
+                            f'Reached waypoint {index + 1}/{len(points)}')
                         goal_handle.publish_feedback(feedback)
                         break
 
@@ -208,7 +220,6 @@ class PatrolNode(Node):
                     self.cmd_pub.publish(command)
                     time.sleep(0.05)
 
-            self.publish_stop()
             goal_handle.succeed()
             result.success = True
             result.message = 'All patrol waypoints reached.'
@@ -216,6 +227,8 @@ class PatrolNode(Node):
             return result
         finally:
             self.publish_stop()
+            with self._lock:
+                self._goal_active = False
 
     def publish_status(self):
         with self._lock:
