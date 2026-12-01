@@ -20,5 +20,6 @@ setup(
         'driver = robot_core.driver:main',
         'sensor = robot_core.sensor:main',
         'teleop = robot_core.teleop:main',
+        'teleop_fanout = robot_core.teleop_fanout:main',
     ]},
 )
