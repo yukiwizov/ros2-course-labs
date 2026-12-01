@@ -206,7 +206,7 @@ class PatrolNode(Node):
 
                     if distance <= self.position_tolerance:
                         feedback.reached_index = index
-                        feedback.reached_point = target
+                        feedback.point_arrived = target
                         feedback.status = (
                             f'Reached waypoint {index + 1}/{len(points)}')
                         goal_handle.publish_feedback(feedback)
