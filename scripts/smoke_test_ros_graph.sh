@@ -15,24 +15,32 @@ cleanup() {
 trap cleanup EXIT
 
 nodes=""
+required_nodes=(
+  /robot_1/driver /robot_1/sensor /robot_1/monitor
+  /robot_2/driver /robot_2/sensor /robot_2/monitor
+)
+all_nodes_ready=false
 for _ in $(seq 1 30); do
   nodes="$(ros2 node list 2>/dev/null || true)"
-  if grep -Fxq "/robot_1/driver" <<<"$nodes" \
-      && grep -Fxq "/robot_2/driver" <<<"$nodes"; then
+  all_nodes_ready=true
+  for node in "${required_nodes[@]}"; do
+    if ! grep -Fxq "$node" <<<"$nodes"; then
+      all_nodes_ready=false
+      break
+    fi
+  done
+  if [ "$all_nodes_ready" = true ]; then
     break
   fi
   sleep 1
 done
 
-for node in \
-  /robot_1/driver /robot_1/sensor /robot_1/monitor \
-  /robot_2/driver /robot_2/sensor /robot_2/monitor; do
-  if ! grep -Fxq "$node" <<<"$nodes"; then
-    echo "Missing ROS node: $node"
-    cat "$log_file"
-    exit 1
-  fi
-done
+if [ "$all_nodes_ready" != true ]; then
+  echo "One or more expected ROS nodes did not become visible:"
+  printf '%s\n' "$nodes"
+  cat "$log_file"
+  exit 1
+fi
 
 topics="$(ros2 topic list)"
 for topic in /robot_1/cmd_vel /robot_2/cmd_vel /robot_1/reading /robot_2/reading; do

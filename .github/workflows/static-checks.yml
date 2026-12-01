@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.10"
       - name: Compile Python sources
-        run: python -m compileall -q labs
+        run: python -m compileall -q labs scripts
       - name: Validate package XML
         run: |
           python - <<'PY'
@@ -34,4 +34,7 @@ jobs:
               print(f"valid XML: {path}")
           PY
       - name: Check shell script syntax
-        run: bash -n scripts/check_environment.sh
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
