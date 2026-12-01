@@ -78,6 +78,20 @@ ros2 run robot_core teleop --ros-args -r __ns:=/robot_1 -r cmd_vel:=/robot_2/cmd
 
 按键：W/S 前进后退，A/D 左右转，空格停车，Q 退出。退出时节点发送零速度。
 
+### 5. 同一地面站同时控制两台机器人（Part 4.2）
+
+不修改 `robot_core/robot_core/teleop.py`。新增 `teleop_fanout` 节点，订阅地面站的单一 `/cmd_vel`，将收到的 `Twist` 原样转发到 `/robot_1/cmd_vel` 和 `/robot_2/cmd_vel`。运行方式：
+
+```bash
+# 终端 1：启动一对多速度指令分发
+ros2 run robot_core teleop_fanout
+
+# 终端 2：只启动一个键盘地面站
+ros2 run robot_core teleop
+```
+
+因此同一次按键只由一个地面站产生一条速度指令，再由分发节点送往两个机器人。该方案与启动两个独立键盘进程不同，不需要同时操作两个终端，也没有修改原 teleop 源码。分发节点仅负责 ROS 话题转发；当前 driver 是日志接收端，不代表 Gazebo 底盘实际运动。
+
 ## 四、通信图检查
 
 使用以下命令记录节点、话题、类型及连接关系：
@@ -98,7 +112,7 @@ rqt_graph
 |---|---|
 | 工作空间与三个功能包构建成功 | GitHub CI：通过（9 个源码包整体构建） |
 | 双机器人 ROS graph 与 String 消息 headless smoke test | GitHub CI：通过 |
-| PTY 键盘输入与跨 namespace `/robot_1` → `/robot_2` teleop remap | GitHub CI：通过 |
+| PTY 键盘输入与跨 namespace `/robot_1` → `/robot_2` teleop remap | GitHub CI：通过 |\n| 单一 Twist 输入同时转发至 `/robot_1/cmd_vel` 与 `/robot_2/cmd_vel` | 新增 fan-out 节点与专项 CI 测试；等待本次 CI 结果 |
 | 交互式 teleop 及真实底盘运动 | （仍需在课程环境测试） |
 | 单机器人节点和话题正确 | （填写） |
 | 双机器人命名空间隔离 | （填写） |
