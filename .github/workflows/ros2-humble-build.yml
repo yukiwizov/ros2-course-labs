@@ -38,7 +38,7 @@ jobs:
       - name: Install source-build dependencies
         run: |
           apt-get update
-          apt-get install -y ros-humble-cv-bridge python3-opencv python3-numpy
+          apt-get install -y ros-humble-cv-bridge ros-humble-nav2-simple-commander python3-opencv python3-numpy
           source /opt/ros/humble/setup.bash
           cd /tmp/ros2_course_ws
           if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then rosdep init; fi
@@ -59,3 +59,8 @@ jobs:
           source /opt/ros/humble/setup.bash
           source /tmp/ros2_course_ws/install/setup.bash
           python3 scripts/smoke_test_followbot.py
+      - name: Smoke-test Nav2 waypoint client
+        run: |
+          source /opt/ros/humble/setup.bash
+          source /tmp/ros2_course_ws/install/setup.bash
+          python3 scripts/smoke_test_nav_goals.py
