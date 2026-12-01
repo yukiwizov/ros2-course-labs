@@ -87,17 +87,39 @@ def test_robot_core_cross_namespace(executor, env):
         launch = subprocess.Popen(
             ["ros2", "launch", "robot_bringup", "two_robot.launch.py"],
             stdout=launch_log, stderr=subprocess.STDOUT, env=env)
-        probe = Probe("/robot_2/cmd_vel")
-        executor.add_node(probe)
+        probe1 = Probe("/robot_1/cmd_vel")
+        probe2 = Probe("/robot_2/cmd_vel")
+        executor.add_node(probe1)
+        executor.add_node(probe2)
         teleop = None
         master_fd = None
         try:
             time.sleep(3)
+
+            # Part 4.1: the ground station controls robot 1 only.
+            teleop, master_fd = start_pty_process(
+                ["ros2", "run", "robot_core", "teleop", "--ros-args",
+                 "-r", "cmd_vel:=/robot_1/cmd_vel"], env)
+            for _ in range(4):
+                os.write(master_fd, b"w")
+                time.sleep(0.1)
+            wait_for_message(
+                probe1,
+                lambda msg, _t: math.isclose(msg.linear.x, 0.25, abs_tol=1e-6),
+                timeout=5.0)
+            time.sleep(0.25)
+            if probe2.messages:
+                raise AssertionError("Robot 2 received a command during robot-1-only teleop.")
+            stop_process(teleop, master_fd)
+            os.close(master_fd)
+            teleop, master_fd = None, None
+            probe1.messages.clear()
+
+            # Cross-namespace remap: a teleop node in robot_1 publishes to robot_2.
             teleop, master_fd = start_pty_process(
                 ["ros2", "run", "robot_core", "teleop", "--ros-args",
                  "-r", "__ns:=/robot_1",
-                 "-r", "/robot_1/cmd_vel:=/robot_2/cmd_vel"],
-                env)
+                 "-r", "/robot_1/cmd_vel:=/robot_2/cmd_vel"], env)
             node_info = subprocess.run(
                 ["ros2", "node", "info", "/robot_1/teleop"],
                 capture_output=True, text=True, env=env, timeout=6, check=True)
@@ -110,16 +132,21 @@ def test_robot_core_cross_namespace(executor, env):
                 os.write(master_fd, b"w")
                 time.sleep(0.1)
             wait_for_message(
-                probe,
+                probe2,
                 lambda msg, _t: math.isclose(msg.linear.x, 0.25, abs_tol=1e-6),
                 timeout=5.0)
-            print("robot_core teleop smoke test passed: PTY input and cross-namespace remap.")
+            time.sleep(0.25)
+            if probe1.messages:
+                raise AssertionError("Robot 1 received a command after remapping to robot 2.")
+            print("robot_core teleop smoke test passed: robot-1-only control and cross-namespace remap.")
         finally:
             stop_process(teleop, master_fd)
             if master_fd is not None:
                 os.close(master_fd)
-            executor.remove_node(probe)
-            probe.destroy_node()
+            executor.remove_node(probe1)
+            executor.remove_node(probe2)
+            probe1.destroy_node()
+            probe2.destroy_node()
             if launch.poll() is None:
                 launch.terminate()
             try:
