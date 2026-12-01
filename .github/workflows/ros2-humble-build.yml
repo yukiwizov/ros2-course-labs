@@ -16,13 +16,9 @@ jobs:
     # setup-ros recommends a Jammy container to avoid flaky APT mirrors
     # on bare-metal GitHub-hosted Ubuntu runners.
     container:
-      image: ubuntu:jammy
+      image: ros:humble-ros-base-jammy
     steps:
       - uses: actions/checkout@v4
-      - name: Set up ROS 2 Humble
-        uses: ros-tooling/setup-ros@v0.7
-        with:
-          required-ros-distributions: humble
       - name: Assemble lab workspace
         run: |
           mkdir -p /tmp/ros2_course_ws/src
@@ -37,10 +33,11 @@ jobs:
           cp -a labs/11-27-followbot/visual_follow /tmp/ros2_course_ws/src/
       - name: Install source-build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ros-humble-cv-bridge python3-opencv python3-numpy
+          apt-get update
+          apt-get install -y ros-humble-cv-bridge python3-opencv python3-numpy
           source /opt/ros/humble/setup.bash
           cd /tmp/ros2_course_ws
+          if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then rosdep init; fi
           rosdep update
           # Runtime-only navigation stacks are deliberately excluded from the
           # source build. The Python wrapper/client packages are still built.
