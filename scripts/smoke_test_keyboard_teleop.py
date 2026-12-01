@@ -39,6 +39,22 @@ def linear_values(output):
     ]
 
 
+def read_pty_output(master_fd):
+    os.set_blocking(master_fd, False)
+    chunks = []
+    while True:
+        try:
+            chunk = os.read(master_fd, 4096)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        except BlockingIOError:
+            break
+        except OSError:
+            break
+    return b"".join(chunks).decode(errors="replace")
+
+
 def stop_process(process, key_fd=None):
     if process is None:
         return
@@ -85,8 +101,16 @@ def test_robot_core_cross_namespace():
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 text=True, env=env)
             time.sleep(0.3)
-            os.write(master_fd, b"w")
-            output, error = echo.communicate(timeout=6)
+            for _ in range(4):
+                os.write(master_fd, b"w")
+                time.sleep(0.1)
+            try:
+                output, error = echo.communicate(timeout=6)
+            except subprocess.TimeoutExpired as exc:
+                pty_output = read_pty_output(master_fd)
+                raise RuntimeError(
+                    "No Twist received on /robot_2/cmd_vel; "
+                    f"node info:\\n{node_info.stdout}\\nPTY output:\\n{pty_output}") from exc
             if echo.returncode != 0:
                 raise RuntimeError(f"topic echo failed: {error}")
             values = linear_values(output)
