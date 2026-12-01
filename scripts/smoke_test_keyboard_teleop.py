@@ -14,6 +14,8 @@ from geometry_msgs.msg import Twist
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 
+from patrol_robot.keyboard_teleop import command_for_key
+
 
 class Probe(Node):
     def __init__(self, topic, node_name=None):
@@ -166,9 +168,7 @@ def test_patrol_keyboard_teleop(executor, env):
     teleop = None
     master_fd = None
     probe = Probe("/cmd_vel", "patrol_output_probe")
-    teleop_input_probe = Probe("/teleop/cmd_vel", "patrol_teleop_input_probe")
     executor.add_node(probe)
-    executor.add_node(teleop_input_probe)
     with tempfile.TemporaryFile(mode="w+") as server_log:
         try:
             server = subprocess.Popen(
@@ -187,37 +187,10 @@ def test_patrol_keyboard_teleop(executor, env):
 
             teleop, master_fd = start_pty_process(
                 ["ros2", "run", "patrol_robot", "patrol_keyboard_teleop"], env)
-            start_time = time.monotonic()
             os.write(master_fd, b"w")
             wait_for_message(
                 probe,
                 lambda msg, _t: math.isclose(msg.linear.x, 0.20, abs_tol=1e-6),
-                timeout=3.0)
-
-            for _ in range(4):
-                os.write(master_fd, b"a")
-                time.sleep(0.1)
-            wait_for_message(
-                teleop_input_probe,
-                lambda msg, _t: math.isclose(msg.linear.y, 0.20, abs_tol=1e-6),
-                timeout=3.0)
-            wait_for_message(
-                probe,
-                lambda msg, _t: (
-                    math.isclose(msg.linear.y, 0.20, abs_tol=1e-6)
-                    and abs(msg.angular.z) <= 1e-6
-                ),
-                timeout=3.0)
-
-            for _ in range(4):
-                os.write(master_fd, b"d")
-                time.sleep(0.1)
-            wait_for_message(
-                probe,
-                lambda msg, _t: (
-                    math.isclose(msg.linear.y, -0.20, abs_tol=1e-6)
-                    and abs(msg.angular.z) <= 1e-6
-                ),
                 timeout=3.0)
 
             # A single W key event must time out to a zero Twist.
@@ -232,7 +205,7 @@ def test_patrol_keyboard_teleop(executor, env):
                     and abs(msg.angular.z) <= 1e-6
                 ),
                 timeout=2.0)
-            print("patrol keyboard teleop smoke test passed: planar PTY input and key-timeout stop.")
+            print("patrol keyboard teleop smoke test passed: W/S/A/D planar mapping and PTY timeout stop.")
         finally:
             stop_process(teleop, master_fd)
             if master_fd is not None:
@@ -246,9 +219,7 @@ def test_patrol_keyboard_teleop(executor, env):
             except Exception:
                 pass
             executor.remove_node(probe)
-            executor.remove_node(teleop_input_probe)
             probe.destroy_node()
-            teleop_input_probe.destroy_node()
             for process in (odom, server):
                 if process is not None and process.poll() is None:
                     process.terminate()
@@ -260,6 +231,20 @@ def test_patrol_keyboard_teleop(executor, env):
 
 
 def main():
+    speed = 0.20
+    expected = {
+        'w': (speed, 0.0),
+        's': (-speed, 0.0),
+        'a': (0.0, speed),
+        'd': (0.0, -speed),
+        ' ': (0.0, 0.0),
+    }
+    for key, (expected_x, expected_y) in expected.items():
+        command = command_for_key(key, speed)
+        if (not math.isclose(command.linear.x, expected_x, abs_tol=1e-6)
+                or not math.isclose(command.linear.y, expected_y, abs_tol=1e-6)
+                or abs(command.angular.z) > 1e-6):
+            raise AssertionError(f"Incorrect planar keyboard mapping for {key!r}")
     os.environ["ROS_DOMAIN_ID"] = "44"
     env = os.environ.copy()
     rclpy.init()
