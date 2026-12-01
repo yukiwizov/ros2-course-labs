@@ -10,7 +10,7 @@ import shutil
 def main():
     with tempfile.TemporaryDirectory() as directory:
         workspace_root = Path(directory) / "workspace"
-        source_folder = workspace_root / "10-30"
+        source_folder = workspace_root / "10-30" / "src"
         source_folder.mkdir(parents=True)
         for package in ("robot_core", "robot_monitor", "robot_bringup"):
             shutil.copytree(ROOT / "labs/10-30-ros-graph" / package, source_folder / package)

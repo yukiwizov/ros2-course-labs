@@ -73,6 +73,14 @@ def inspect_pgm(path):
         expected = pixel_count * bytes_per_pixel
         if len(data) - pos < expected:
             raise ValueError("PGM binary pixel data is truncated")
+        pixels = data[pos:pos + expected]
+        if bytes_per_pixel == 1:
+            pixel_max = max(pixels, default=0)
+        else:
+            pixel_max = max((int.from_bytes(pixels[i:i + 2], "big")
+                              for i in range(0, expected, 2)), default=0)
+        if pixel_max > max_value:
+            raise ValueError("PGM pixel value exceeds max value")
     return magic.decode("ascii"), width, height, max_value
 
 

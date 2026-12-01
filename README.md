@@ -72,7 +72,8 @@ For labs 11/13, 11/20 and 11/27, the original handouts request the complete work
 python3 scripts/package_submission.py \
   --student-id YOUR_ID --name YOUR_NAME --lab all \
   --map-dir ~/lab3_ws --bag-dir ~/lab3_ws/scan_demo \
-  --evidence-dir ~/lab-evidence --strict
+  --evidence-dir ~/lab-evidence \\
+  --workspace-source-dir ~/lab-workspace-sources --strict
 ```
 
-The strict mode refuses to label an archive complete if required screenshots or the real map are missing. The packager never creates simulated evidence or placeholder maps. Replace the example student information and inspect every archive before uploading it.
+The strict mode refuses final packaging if required screenshots, real maps, complete workspace sources, or filled report sections are missing. The packager never creates simulated evidence or placeholder maps. Replace the example student information and inspect every archive before uploading it.

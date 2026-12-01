@@ -34,6 +34,8 @@ def main():
         assert inspect_pgm(root / "map.pgm") == ("P5", 1, 1, 1023)
         (root / "map.pgm").write_bytes(b"P5\n2 2\n255\n\x00")
         expect_error(lambda: inspect_pgm(root / "map.pgm"), "truncated")
+        (root / "map.pgm").write_bytes(b"P5\n1 1\n15\n\xff")
+        expect_error(lambda: inspect_pgm(root / "map.pgm"), "exceeds max value")
         bad = dict(good, image="missing.pgm")
         path.write_text(yaml.safe_dump(bad), encoding="utf-8")
         expect_error(lambda: validate_map_yaml(path), "does not exist")

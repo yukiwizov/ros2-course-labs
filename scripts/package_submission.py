@@ -56,7 +56,9 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
         raise ValueError(f"{lab_key} report still contains unfinished placeholders")
 
     workspace_root = Path(workspace_source_dir).expanduser().resolve() if workspace_source_dir else None
-    workspace_folder = workspace_root / lab_key if workspace_root else None
+    workspace_entry = workspace_root / lab_key if workspace_root else None
+    workspace_folder = (workspace_entry / "src" if workspace_entry and (workspace_entry / "src").is_dir()
+                        else workspace_entry)
     if strict and lab.get("workspace_required") and not (workspace_folder and workspace_folder.is_dir()):
         raise ValueError(f"{lab_key} requires a workspace source folder under --workspace-source-dir")
 
@@ -116,6 +118,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
 
         complete = (len(evidence) >= lab["screenshots"]
                 and (not lab["map_required"] or bool(map_files))
+                and (not lab.get("workspace_required") or bool(workspace_folder and workspace_folder.is_dir()))
                 and not unresolved)
         status = ("材料数量检查通过；仍需人工核对报告和真实结果" if complete
                   else "草稿：缺少真实截图或地图附件，不能直接作为最终作业提交")
