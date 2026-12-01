@@ -15,7 +15,7 @@ ros2 topic pub --rate 10 /odom nav_msgs/msg/Odometry \
 odom_pid=$!
 
 cleanup() {
-  kill -INT "$odom_pid" "$server_pid" 2>/dev/null || true
+  kill -TERM "$odom_pid" "$server_pid" 2>/dev/null || true
   wait "$odom_pid" "$server_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -37,9 +37,9 @@ if [ "$ready" != true ]; then
 fi
 
 sleep 1
-mode_on="$(ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: true}")"
+mode_on="$(timeout 8s ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: true}")"
 grep -qi "keyboard" <<<"$mode_on"
-mode_off="$(ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: false}")"
+mode_off="$(timeout 8s ros2 service call /switch_mode patrol_interfaces/srv/SwitchMode "{keyboard_control: false}")"
 grep -qi "automatic" <<<"$mode_off"
 
 goal_result="$(timeout 20s ros2 action send_goal /patrol patrol_interfaces/action/Patrol \

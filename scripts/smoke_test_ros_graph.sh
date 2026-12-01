@@ -9,7 +9,7 @@ log_file=/tmp/ros2_graph_smoke.log
 ros2 launch robot_bringup two_robot.launch.py >"$log_file" 2>&1 &
 launch_pid=$!
 cleanup() {
-  kill -INT "$launch_pid" 2>/dev/null || true
+  kill -TERM "$launch_pid" 2>/dev/null || true
   wait "$launch_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -21,7 +21,7 @@ required_nodes=(
 )
 all_nodes_ready=false
 for _ in $(seq 1 30); do
-  nodes="$(ros2 node list 2>/dev/null || true)"
+  nodes="$(timeout 5s ros2 node list 2>/dev/null || true)"
   all_nodes_ready=true
   for node in "${required_nodes[@]}"; do
     if ! grep -Fxq "$node" <<<"$nodes"; then
@@ -42,7 +42,7 @@ if [ "$all_nodes_ready" != true ]; then
   exit 1
 fi
 
-topics="$(ros2 topic list)"
+topics="$(timeout 5s ros2 topic list)"
 for topic in /robot_1/cmd_vel /robot_2/cmd_vel /robot_1/reading /robot_2/reading; do
   if ! grep -Fxq "$topic" <<<"$topics"; then
     echo "Missing ROS topic: $topic"
