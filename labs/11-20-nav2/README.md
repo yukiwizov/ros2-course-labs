@@ -1,10 +1,10 @@
 # Lab 11/20 — TurtleBot3 Waffle Map-Based Navigation with Nav2
 
-## Scope
+## Implementation
 
-Prepare a map, bring up localization and the Nav2 navigation stack, send navigation goals, and verify the TurtleBot3 Waffle reaches its goals in the course simulation.
+The `course_nav2` package provides a thin launch wrapper around the official `turtlebot3_navigation2` launch file. It exposes the map path and simulation-clock setting without copying or silently changing the upstream TurtleBot3 Nav2 parameters.
 
-The exact map source, map filename, world, waypoint list, required screenshots, and parameter overrides must match the original assignment. They are intentionally not guessed in this scaffold.
+The exact map source, map filename, world, waypoint list, required screenshots, and any custom Nav2 parameter overrides must match the original assignment.
 
 ## Environment
 
@@ -13,37 +13,42 @@ source /opt/ros/humble/setup.bash
 export TURTLEBOT3_MODEL=waffle
 ```
 
-Check that the relevant packages are installed:
+## Build
+
+Copy `course_nav2` into the source directory of the course workspace, then:
 
 ```bash
-ros2 pkg prefix nav2_bringup
-ros2 pkg prefix turtlebot3_navigation2
-ros2 pkg prefix turtlebot3_cartographer
+cd ~/ros2_ws
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --symlink-install --packages-select course_nav2
+source install/setup.bash
 ```
 
-If the assignment requires creating a map with the TurtleBot3 Cartographer workflow, the usual launch pattern is:
+## Map creation (when required by the assignment)
+
+If the assignment requires creating a map with the TurtleBot3 Cartographer workflow:
 
 ```bash
 ros2 launch turtlebot3_cartographer cartographer.launch.py use_sim_time:=True
 ```
 
-Save a map only after checking that the map topic is correct and the robot has covered the required area:
+After covering the required area and confirming the map topic:
 
 ```bash
 ros2 run nav2_map_server map_saver_cli -f ~/map
 ```
 
-This produces map image/metadata files. Store the assignment's required map in this lab's `maps/` directory, not in a generated workspace directory.
+Store the required map files under this lab's `maps/` directory. Do not commit unrelated maps or generated workspace output.
 
-## Navigation bringup
+## Navigation
 
-With the course simulator already running and the correct map available:
+Start the course simulator and set the robot's initial pose as required. Then run the course wrapper:
 
 ```bash
-ros2 launch turtlebot3_navigation2 navigation2.launch.py use_sim_time:=True map:=$HOME/map.yaml
+ros2 launch course_nav2 navigation.launch.py map:=/absolute/path/to/map.yaml use_sim_time:=True
 ```
 
-If the course supplies a custom Nav2 parameter file or launch file, use that instead of the package default. Do not mix real-time and simulation clocks.
+The wrapper delegates to the installed `turtlebot3_navigation2` launch file. If the course provides custom parameters, use its specified launch/configuration rather than assuming the upstream defaults are sufficient.
 
 ## Verification checklist
 
@@ -66,6 +71,6 @@ ros2 topic echo /tf
 ros2 action list
 ```
 
-## Implementation status
+## Verification status
 
-This directory currently documents the reproducible workflow only. No map or custom Nav2 configuration has been committed because those artifacts must match the course-provided world and acceptance criteria. Build, localization, and simulation checks have not been run.
+The launch wrapper source is committed. Its build, the course map, localization, and simulation checks have not been run in this environment.
