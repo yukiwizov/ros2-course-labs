@@ -26,13 +26,17 @@ class Probe(Node):
         self.messages.append((message, time.monotonic()))
 
 
-def start_pty_process(command, env):
+def start_pty_process(command, env, startup_delay=1.5):
     master_fd, slave_fd = pty.openpty()
     process = subprocess.Popen(
         command, stdin=slave_fd, stdout=slave_fd, stderr=slave_fd,
         env=env, close_fds=True)
     os.close(slave_fd)
-    time.sleep(0.8)
+    # Give ROS graph discovery and the node's terminal raw-mode setup time to finish.
+    time.sleep(startup_delay)
+    if process.poll() is not None:
+        os.close(master_fd)
+        raise RuntimeError(f"Teleop process exited during startup: {command}")
     return process, master_fd
 
 
