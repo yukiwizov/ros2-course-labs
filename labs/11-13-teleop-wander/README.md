@@ -67,10 +67,11 @@ ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
 确认 `/scan`、`/odom`、`/tf`、`/tf_static` 正常后，启动键盘遥控并慢速覆盖场地、重复经过同一区域，同时录包：
 
 ```bash
-ros2 bag record -o scan_demo /scan /tf /tf_static /odom
+ROS2_COURSE_LABS=~/ros2-course-labs  # 改成仓库实际克隆路径
+ros2 bag record --qos-profile-overrides-path "$ROS2_COURSE_LABS/labs/11-13-teleop-wander/rosbag_qos.yaml" -o scan_demo /scan /tf /tf_static /odom
 ```
 
-结束录制后检查：
+录包 QoS 覆盖文件让 `/scan` 使用 sensor-data 兼容的 best-effort，并让 `/tf_static` 使用 transient-local，减少静态 TF 在录包开始前已发布而未被记录的风险。结束录制后检查：
 
 ```bash
 ros2 bag info scan_demo

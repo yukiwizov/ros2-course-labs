@@ -48,6 +48,11 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
                       key=lambda p: p.name) if evidence_folder and evidence_folder.is_dir() else []
     if strict and len(evidence) < lab["screenshots"]:
         raise ValueError(f"{lab_key} requires at least {lab['screenshots']} evidence files")
+    report_path = ROOT / lab["report"]
+    report_text = report_path.read_text(encoding="utf-8")
+    unresolved = any(marker in report_text for marker in ("（填写）", "(填写)", "（待", "（仍需", "（记录", "（结合", "（插入真实截图"))
+    if strict and unresolved:
+        raise ValueError(f"{lab_key} report still contains unfinished placeholders")
 
     map_files = []
     if map_dir and lab["map_required"]:
@@ -76,7 +81,9 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             if not source.is_dir():
                 raise ValueError(f"source package missing: {source}")
             shutil.copytree(source, staging / "src" / Path(package).name, ignore=IGNORE)
-        shutil.copy2(ROOT / lab["report"], staging / "实验报告.md")
+        shutil.copy2(report_path, staging / "实验报告.md")
+        if lab_key == "11-13":
+            shutil.copy2(ROOT / "labs/11-13-teleop-wander/rosbag_qos.yaml", staging / "rosbag_qos.yaml")
         if lab_key == "11-27":
             assets = ROOT / "resources/11月27日实验/followbot_course"
             if assets.is_dir():
@@ -94,8 +101,9 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             for index, item in enumerate(evidence, 1):
                 shutil.copy2(item, target / f"{index:02d}-{item.name}")
 
-        complete = len(evidence) >= lab["screenshots"] and (
-            not lab["map_required"] or bool(map_files))
+        complete = (len(evidence) >= lab["screenshots"]
+                and (not lab["map_required"] or bool(map_files))
+                and not unresolved)
         status = ("材料数量检查通过；仍需人工核对报告和真实结果" if complete
                   else "草稿：缺少真实截图或地图附件，不能直接作为最终作业提交")
         lines = [

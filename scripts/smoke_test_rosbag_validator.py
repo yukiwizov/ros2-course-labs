@@ -5,8 +5,13 @@ from pathlib import Path
 import yaml
 from validate_rosbag import REQUIRED_TOPICS, validate_bag
 
+QOS_FILE = Path(__file__).resolve().parents[1] / "labs/11-13-teleop-wander/rosbag_qos.yaml"
+
 
 def main():
+    qos = yaml.safe_load(QOS_FILE.read_text(encoding="utf-8"))
+    assert qos["/tf_static"]["durability"] == "transient_local"
+    assert qos["/scan"]["reliability"] == "best_effort"
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root / "scan_demo_0.db3").write_bytes(b"synthetic test fixture")

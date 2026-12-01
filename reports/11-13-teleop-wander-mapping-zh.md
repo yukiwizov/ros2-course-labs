@@ -71,12 +71,13 @@ ros2 topic echo /cmd_vel
 ### 3. 录制 rosbag
 
 ```bash
-ros2 bag record -o scan_demo /scan /tf /tf_static /odom
+ROS2_COURSE_LABS=~/ros2-course-labs  # 改成仓库实际克隆路径
+ros2 bag record --qos-profile-overrides-path "$ROS2_COURSE_LABS/labs/11-13-teleop-wander/rosbag_qos.yaml" -o scan_demo /scan /tf /tf_static /odom
 ros2 bag info scan_demo
 python3 scripts/validate_rosbag.py scan_demo
 ```
 
-慢速驾驶并覆盖场地，重复经过同一区域以形成回环。
+慢速驾驶并覆盖场地，重复经过同一区域以形成回环。录包 QoS 覆盖使 `/tf_static` 使用 transient-local，减少静态 TF 在录包开始前已发布而未被记录的风险。
 
 ### 4. 离线建图并保存
 
