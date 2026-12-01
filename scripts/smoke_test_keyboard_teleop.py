@@ -16,8 +16,8 @@ from rclpy.node import Node
 
 
 class Probe(Node):
-    def __init__(self, topic):
-        super().__init__("keyboard_teleop_smoke_probe")
+    def __init__(self, topic, node_name=None):
+        super().__init__(node_name or f"keyboard_teleop_probe_{topic.strip('/').replace('/', '_')}")
         self.messages = []
         self.subscription = self.create_subscription(
             Twist, topic, self.on_message, 10)
@@ -87,8 +87,8 @@ def test_robot_core_cross_namespace(executor, env):
         launch = subprocess.Popen(
             ["ros2", "launch", "robot_bringup", "two_robot.launch.py"],
             stdout=launch_log, stderr=subprocess.STDOUT, env=env)
-        probe1 = Probe("/robot_1/cmd_vel")
-        probe2 = Probe("/robot_2/cmd_vel")
+        probe1 = Probe("/robot_1/cmd_vel", "robot_1_teleop_probe")
+        probe2 = Probe("/robot_2/cmd_vel", "robot_2_teleop_probe")
         executor.add_node(probe1)
         executor.add_node(probe2)
         teleop = None
@@ -165,8 +165,10 @@ def test_patrol_keyboard_teleop(executor, env):
     odom = None
     teleop = None
     master_fd = None
-    probe = Probe("/cmd_vel")
+    probe = Probe("/cmd_vel", "patrol_output_probe")
+    teleop_input_probe = Probe("/teleop/cmd_vel", "patrol_teleop_input_probe")
     executor.add_node(probe)
+    executor.add_node(teleop_input_probe)
     with tempfile.TemporaryFile(mode="w+") as server_log:
         try:
             server = subprocess.Popen(
@@ -192,11 +194,28 @@ def test_patrol_keyboard_teleop(executor, env):
                 lambda msg, _t: math.isclose(msg.linear.x, 0.20, abs_tol=1e-6),
                 timeout=3.0)
 
-            os.write(master_fd, b"a")
+            for _ in range(4):
+                os.write(master_fd, b"a")
+                time.sleep(0.1)
+            wait_for_message(
+                teleop_input_probe,
+                lambda msg, _t: math.isclose(msg.linear.y, 0.20, abs_tol=1e-6),
+                timeout=3.0)
             wait_for_message(
                 probe,
                 lambda msg, _t: (
                     math.isclose(msg.linear.y, 0.20, abs_tol=1e-6)
+                    and abs(msg.angular.z) <= 1e-6
+                ),
+                timeout=3.0)
+
+            for _ in range(4):
+                os.write(master_fd, b"d")
+                time.sleep(0.1)
+            wait_for_message(
+                probe,
+                lambda msg, _t: (
+                    math.isclose(msg.linear.y, -0.20, abs_tol=1e-6)
                     and abs(msg.angular.z) <= 1e-6
                 ),
                 timeout=3.0)
@@ -227,7 +246,9 @@ def test_patrol_keyboard_teleop(executor, env):
             except Exception:
                 pass
             executor.remove_node(probe)
+            executor.remove_node(teleop_input_probe)
             probe.destroy_node()
+            teleop_input_probe.destroy_node()
             for process in (odom, server):
                 if process is not None and process.poll() is None:
                     process.terminate()
