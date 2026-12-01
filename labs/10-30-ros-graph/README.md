@@ -71,6 +71,32 @@ ros2 run robot_core teleop --ros-args -r __ns:=/robot_1 -r /robot_1/cmd_vel:=/ro
 
 Confirm the destination with `ros2 topic info /robot_2/cmd_vel --verbose`. The driver is a command endpoint for this graph exercise: it logs received Twist commands; it does not actuate a Gazebo model by itself.
 
+### One ground station controls both robots (assignment Part 4.2)
+
+The original `teleop` source is unchanged. Start a small Twist fan-out node that subscribes to the ground station's single `/cmd_vel` stream and republishes each command to both robot drivers:
+
+Terminal 1:
+
+```bash
+ros2 run robot_core teleop_fanout
+```
+
+Terminal 2:
+
+```bash
+ros2 run robot_core teleop
+```
+
+Now one keyboard input stream controls `/robot_1/cmd_vel` and `/robot_2/cmd_vel` simultaneously. The fan-out destinations can be changed without source edits:
+
+```bash
+ros2 run robot_core teleop_fanout --ros-args \
+  -p input_topic:=/cmd_vel \
+  -p output_topics:="['/robot_1/cmd_vel', '/robot_2/cmd_vel']"
+```
+
+The fan-out node is a command relay for the graph exercise; the `driver` nodes log commands and do not actuate Gazebo models. CI publishes one synthetic Twist input and verifies that both namespace topics receive the same linear and angular values.
+
 ## Graph inspection checklist
 
 ```bash
