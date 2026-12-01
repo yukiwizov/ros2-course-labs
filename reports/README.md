@@ -17,4 +17,4 @@
 - [ ] 将“待验证”项目改为实际观察结果，不要保留未经验证的结论
 - [ ] 检查截图中没有无关个人信息
 
-> 仓库中的代码和 CI 构建不等于 Gazebo / RViz 仿真已经通过。报告中的结果栏刻意留空，须由实际实验记录填写。
+> CI 已通过源码构建，以及 10/30 ROS graph、11/6 Patrol Service/Action、11/27 Follow-bot 合成图像的 headless smoke tests。它们不等于 Gazebo / RViz 仿真通过；报告仍须补充真实仿真现象、Nav2 地图导航、交互键盘测试和截图。
