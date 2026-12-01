@@ -30,7 +30,7 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 - **11/6**: `Patrol.action`, `SwitchMode.srv`, dedicated Action/Service clients, a 2-D constant-speed point-robot patrol controller, planar WASD keyboard teleop, pause/resume mode switching, 1 Hz distance status, and safety timeouts committed; CI verifies the planar motion model, accumulated odometry distance, dedicated clients, and PTY input.
 - **11/13**: `robot_lab` now implements the handout's key mapping, acceleration-limited `keys_to_twist`, and two-state LaserScan Wanderbot. A bag/SLAM Toolbox mapping procedure and Chinese report are included; real bag capture and map files still require the course Gazebo environment.
 - **11/20**: configurable TurtleBot3 Nav2 launch wrapper and `robot_nav/nav_goals` cyclic waypoint patrol client committed. The course map and actual navigation run remain to be verified.
-- **11/27**: HSV yellow-line follower, debug image publishers, launch file, and safe-stop watchdog committed; CI verifies steering direction and line-loss stop using synthetic camera frames.
+- **11/27**: HSV yellow-line follower, debug image publishers, launch file, and safe-stop watchdog committed; CI verifies both steering directions, original/mask debug images, line-loss stop, and camera timeout using synthetic camera frames.
 
 Chinese report drafts are in [reports/](reports/README.md). They intentionally leave personal details, measured results, and screenshots blank until the experiments are actually run.
 

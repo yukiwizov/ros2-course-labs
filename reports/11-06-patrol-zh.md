@@ -50,17 +50,17 @@
 |---|---|
 | 自定义接口成功构建 | GitHub CI：通过 |
 | 模式切换 Service 与单 waypoint Action（合成里程计） | GitHub CI：通过 |
-| PTY 键盘遥控与按键超时自动停车 | GitHub CI：通过 |
+| W/S/A/D 平面键位映射及 PTY W 输入/超时停车 | GitHub Actions：通过（键位逻辑与终端输入测试） |
 | Action / Service 专用客户端 | GitHub Actions：通过；Action feedback/result 与 Service response 均已验证 |
 | 二维恒速向量、零角速度、里程计累计距离 | GitHub Actions：通过 |
 | Action 手动暂停与自动恢复 | GitHub Actions：通过（合成里程计集成测试） |
-| Action 在手动模式暂停、恢复自动后继续；Gazebo 巡逻、交互遥控与取消停车 | 源码已实现；完整模式切换与运动仍需课程环境实测 |
-| Service 模式切换 | （填写） |
-| 键盘 teleop 输入与超时停车 | （填写） |
-| Action waypoint 执行与反馈 | （填写） |
+| Gazebo 实际巡逻、交互键盘运动与取消停车 | （仍需在课程环境测试） |
+| Service 模式切换 | GitHub Actions：专用客户端及服务响应测试通过 |
+| 键盘 teleop 输入与超时停车 | GitHub Actions：PTY W 输入及按键超时停车通过；A/D 由键位逻辑测试覆盖 |
+| Action waypoint 执行与反馈 | GitHub Actions：合成里程计下 Action Goal、point_arrived feedback 与 result 通过 |
 | Action 取消后停车 | （填写） |
 | 重复 Goal 被正确处理 | （填写） |
-| 输入/里程计超时保护 | （填写） |
+| 输入/里程计超时保护 | 键盘输入超时 CI 测试通过；真实里程计中断停车仍需课程环境实测 |
 
 **截图 1：** Service 调用及响应（插入真实截图）  
 **截图 2：** Action Goal、Feedback 与 Result（插入真实截图）  
