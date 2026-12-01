@@ -17,6 +17,17 @@ def main():
             assert any(name.endswith("/提交前检查.md") for name in names)
             assert not any("/build/" in name or "/install/" in name or "/log/" in name
                            for name in names)
+        evidence = Path(directory) / "evidence" / "10-30"
+        evidence.mkdir(parents=True)
+        for index in range(4):
+            (evidence / f"{index}.png").write_bytes(b"test fixture")
+        try:
+            build_archive("10-30", "TEST", "学生", Path(directory) / "strict",
+                          evidence_dir=Path(directory) / "evidence", strict=True)
+        except ValueError as exc:
+            assert "unfinished placeholders" in str(exc)
+        else:
+            raise AssertionError("strict packaging must reject an unfilled report")
     print("Submission packager smoke test passed: clean source and report archive.")
 
 

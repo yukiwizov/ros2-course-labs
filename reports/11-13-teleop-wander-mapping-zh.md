@@ -99,7 +99,10 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | 键位映射与速度加速度限幅 | GitHub CI：通过（无头单元测试） |
 | LaserScan 前向扇区过滤、无效值处理 | GitHub CI：通过（合成 LaserScan） |
 | Wanderbot 前进/旋转状态切换 | GitHub CI：通过（合成 LaserScan 与计时） |
-| 无 LaserScan、扫描超时或前方无有效测距时的零速度保护 | GitHub Actions：通过（无效/未知扫描与超时合成测试） |\n| rosbag metadata 话题/类型/消息数/数据文件预检 | GitHub Actions：通过（合成 metadata 正反例） |\n| PGM 文件头、尺寸与像素数据长度预检 | GitHub Actions：通过（P2/P5、16-bit 与截断文件测试） |\n| `/tf_static` transient-local 录包 QoS 配置 | GitHub Actions：配置结构检查通过 |
+| 无 LaserScan、扫描超时或前方无有效测距时的零速度保护 | GitHub Actions：通过（无效/未知扫描与超时合成测试） |
+| rosbag metadata 话题/类型/消息数/数据文件预检 | GitHub Actions：通过（合成 metadata 正反例） |
+| PGM 文件头、尺寸与像素数据长度预检 | GitHub Actions：通过（P2/P5、16-bit 与截断文件测试） |
+| `/tf_static` transient-local 录包 QoS 配置 | GitHub Actions：配置结构检查通过 |
 | Gazebo 中键盘驾驶 | （待在课程环境实测） |
 | Gazebo 中障碍物检测与避障 | （待在课程环境实测） |
 | rosbag 录制及话题完整性 | （待填写实际 bag 信息；可用 validate_rosbag.py 预检 topic 类型、消息数和数据文件） |
