@@ -16,7 +16,7 @@ def main():
         'd': (-1, 0), 's': (0, 0),
     }
     assert KEY_MAPPING == expected
-    assert ramped_vel(0.0, 1.0, 0.1, 0.4) == 0.04000000000000001
+    assert math.isclose(ramped_vel(0.0, 1.0, 0.1, 0.4), 0.04)
     assert math.isclose(ramped_vel(0.8, 0.0, 0.1, 0.4), 0.76)
     assert ramped_vel(0.2, 0.1, 0.1, 1.0) == 0.1
 
