@@ -24,8 +24,16 @@ class Probe(Node):
             Image, "/camera/image_raw", qos_profile_sensor_data)
         self.last_command = None
         self.last_command_time = 0.0
+        self.debug_original = None
+        self.debug_mask = None
         self.command_sub = self.create_subscription(
             Twist, "/cmd_vel", self.on_command, 10)
+        self.original_sub = self.create_subscription(
+            Image, "/followbot/debug/original",
+            lambda msg: setattr(self, "debug_original", msg), 10)
+        self.mask_sub = self.create_subscription(
+            Image, "/followbot/debug/mask",
+            lambda msg: setattr(self, "debug_mask", msg), 10)
 
     def on_command(self, msg):
         self.last_command = msg
@@ -70,6 +78,29 @@ def main():
         if probe.last_command.linear.x <= 0.0 or probe.last_command.angular.z >= 0.0:
             raise AssertionError(
                 "A yellow line right of image center should command forward/right steering")
+        if not wait_for(lambda: (
+                probe.debug_original is not None and probe.debug_mask is not None)):
+            raise RuntimeError("Follower did not publish both debug image topics")
+
+        left_frame = np.zeros((240, 320, 3), dtype=np.uint8)
+        cv2.rectangle(left_frame, (70, 150), (110, 220), (0, 255, 255), -1)
+        left_msg = bridge.cv2_to_imgmsg(left_frame, encoding="bgr8")
+        left_msg.header.frame_id = "camera_optical_frame"
+        previous_time = probe.last_command_time
+        for _ in range(8):
+            probe.image_pub.publish(left_msg)
+            time.sleep(0.1)
+        if not wait_for(lambda: (
+                probe.last_command_time > previous_time
+                and probe.last_command.angular.z > 0.0)):
+            raise AssertionError(
+                "A yellow line left of image center should command left steering")
+
+        # Stop publishing images: the watchdog must stop the previously moving robot.
+        time.sleep(0.8)
+        if (abs(probe.last_command.linear.x) > 1e-6
+                or abs(probe.last_command.angular.z) > 1e-6):
+            raise AssertionError("Camera image timeout must publish a zero Twist")
 
         black_frame = np.zeros((240, 320, 3), dtype=np.uint8)
         black_msg = bridge.cv2_to_imgmsg(black_frame, encoding="bgr8")
