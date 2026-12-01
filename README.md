@@ -39,7 +39,7 @@ See [docs/experiment-index.md](docs/experiment-index.md) for the recovered requi
 GitHub Actions workflows are configured to:
 - compile Python source files and validate ROS package XML;
 - build all source packages in an Ubuntu 22.04 / ROS 2 Humble colcon workspace;
-- smoke-test the two-robot ROS graph, Patrol service/action, Follow-bot image controller, and Nav2 waypoint goal construction.
+- smoke-test the two-robot ROS graph, Patrol service/action, Follow-bot image controller, Nav2 waypoint goal construction, and both PTY-based keyboard teleop nodes.
 
 The full Nav2 runtime and TurtleBot3 navigation launch stack are excluded from CI; CI installs `nav2_simple_commander` to exercise the waypoint client. Install `turtlebot3_navigation2`, Gazebo, and the course map in the course environment before the full Nav2 experiment.
 
@@ -57,4 +57,4 @@ Each lab distinguishes between:
 - runtime or simulation tested;
 - evidence captured.
 
-A check is not marked as passed unless it has actually been run and its result recorded. The latest CI run passed the colcon build and all four headless smoke tests. Gazebo/RViz runs, Nav2 map navigation, interactive keyboard operation, and screenshot evidence remain separate pending tasks. No simulation results or screenshots are fabricated.
+A check is not marked as passed unless it has actually been run and its result recorded. The latest CI run passed the colcon build and all five headless smoke-test steps, including both keyboard teleop PTY checks. Gazebo/RViz runs, Nav2 map navigation, interactive keyboard operation, and screenshot evidence remain separate pending tasks. No simulation results or screenshots are fabricated.

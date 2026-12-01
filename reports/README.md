@@ -17,4 +17,4 @@
 - [ ] 将“待验证”项目改为实际观察结果，不要保留未经验证的结论
 - [ ] 检查截图中没有无关个人信息
 
-> CI 已通过源码构建，以及 10/30 ROS graph、11/6 Patrol Service/Action、11/27 Follow-bot 合成图像、11/20 Nav2 waypoint goal 构造的 headless smoke tests。它们不等于 Gazebo / RViz 仿真通过；报告仍须补充真实仿真现象、Nav2 地图导航、交互键盘测试和截图。
+> CI 已通过源码构建，以及 10/30 ROS graph、11/6 Patrol Service/Action、11/27 Follow-bot 合成图像、11/20 Nav2 waypoint goal 构造，以及 10/30、11/6 两个键盘 teleop 的 PTY 输入/输出 headless smoke tests。它们不等于 Gazebo / RViz 仿真通过；报告仍须补充真实仿真现象、Nav2 地图导航、交互键盘测试和截图。

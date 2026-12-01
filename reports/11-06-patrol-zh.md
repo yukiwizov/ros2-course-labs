@@ -46,6 +46,7 @@
 |---|---|
 | 自定义接口成功构建 | GitHub CI：通过 |
 | 模式切换 Service 与单 waypoint Action（合成里程计） | GitHub CI：通过 |
+| PTY 键盘遥控与按键超时自动停车 | GitHub CI：通过 |
 | Gazebo 巡逻、交互键盘遥控与取消停车 | （仍需在课程环境测试） |
 | Service 模式切换 | （填写） |
 | 键盘 teleop 输入与超时停车 | （填写） |
