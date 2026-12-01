@@ -18,7 +18,7 @@ class TeleopFanout(Node):
         output_topics = list(self.get_parameter('output_topics').value)
         if not output_topics:
             raise ValueError('output_topics must contain at least one topic')
-        self.publishers = [
+        self.output_publishers = [
             self.create_publisher(Twist, str(topic), 10)
             for topic in output_topics
         ]
@@ -28,7 +28,7 @@ class TeleopFanout(Node):
             f'Forwarding {input_topic} to: {", ".join(map(str, output_topics))}')
 
     def command_callback(self, msg):
-        for publisher in self.publishers:
+        for publisher in self.output_publishers:
             publisher.publish(msg)
 
 
