@@ -20,6 +20,7 @@ setup(
     entry_points={
         'console_scripts': [
             'patrol_node = patrol_robot.patrol_node:main',
+            'patrol_keyboard_teleop = patrol_robot.keyboard_teleop:main',
         ],
     },
 )
