@@ -41,10 +41,13 @@ class Wander(Node):
                 valid.append(distance)
         self.range_ahead = min(valid) if valid else float('inf')
 
+    def scan_is_fresh(self):
+        timeout = float(self.get_parameter('scan_timeout').value)
+        return (self.last_scan_time is not None
+                and time.monotonic() - self.last_scan_time <= timeout)
+
     def timer_cb(self):
-        scan_timeout = float(self.get_parameter('scan_timeout').value)
-        if (self.last_scan_time is None
-                or time.monotonic() - self.last_scan_time > scan_timeout):
+        if not self.scan_is_fresh():
             self.pub.publish(Twist())
             return
 
