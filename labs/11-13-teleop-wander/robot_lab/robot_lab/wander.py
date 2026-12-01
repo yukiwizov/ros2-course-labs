@@ -1,5 +1,6 @@
 """Simple two-state Wanderbot controller using the front LaserScan sector."""
 import math
+import time
 
 import rclpy
 from rclpy.node import Node
@@ -16,15 +17,18 @@ class Wander(Node):
         self.declare_parameter('spin_seconds', 3.0)
         self.declare_parameter('forward_seconds', 30.0)
         self.declare_parameter('front_angle_degrees', 15.0)
+        self.declare_parameter('scan_timeout', 0.5)
         self.pub = self.create_publisher(Twist, 'cmd_vel', 10)
         self.sub = self.create_subscription(LaserScan, 'scan', self.scan_cb, 10)
         self.range_ahead = float('inf')
+        self.last_scan_time = None
         self.driving_forward = True
         self.state_change_time = self.get_clock().now()
         self.timer = self.create_timer(0.1, self.timer_cb)
         self.get_logger().info('wander ready')
 
     def scan_cb(self, msg):
+        self.last_scan_time = time.monotonic()
         half_angle = math.radians(
             float(self.get_parameter('front_angle_degrees').value))
         valid = []
@@ -38,6 +42,12 @@ class Wander(Node):
         self.range_ahead = min(valid) if valid else float('inf')
 
     def timer_cb(self):
+        scan_timeout = float(self.get_parameter('scan_timeout').value)
+        if (self.last_scan_time is None
+                or time.monotonic() - self.last_scan_time > scan_timeout):
+            self.pub.publish(Twist())
+            return
+
         now = self.get_clock().now()
         safe = float(self.get_parameter('safe_distance').value)
         linear = float(self.get_parameter('linear_speed').value)
