@@ -53,6 +53,7 @@
 | PTY 键盘遥控与按键超时自动停车 | GitHub CI：通过 |
 | Action / Service 专用客户端 | GitHub Actions：通过；Action feedback/result 与 Service response 均已验证 |
 | 二维恒速向量、零角速度、里程计累计距离 | GitHub Actions：通过 |
+| Action 手动暂停与自动恢复 | GitHub Actions：通过（合成里程计集成测试） |
 | Action 在手动模式暂停、恢复自动后继续；Gazebo 巡逻、交互遥控与取消停车 | 源码已实现；完整模式切换与运动仍需课程环境实测 |
 | Service 模式切换 | （填写） |
 | 键盘 teleop 输入与超时停车 | （填写） |
