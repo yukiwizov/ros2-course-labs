@@ -21,6 +21,8 @@ setup(
         'console_scripts': [
             'patrol_node = patrol_robot.patrol_node:main',
             'patrol_keyboard_teleop = patrol_robot.keyboard_teleop:main',
+            'patrol_goal_client = patrol_robot.patrol_goal_client:main',
+            'mode_switch_client = patrol_robot.mode_switch_client:main',
         ],
     },
 )
