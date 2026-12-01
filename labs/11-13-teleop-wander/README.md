@@ -48,7 +48,7 @@ timeout 5 ros2 topic echo /keys
 ros2 run robot_lab wander
 ```
 
-节点订阅 `/scan`，取正前方默认 ±15° 范围内有效测距的最小值。小于 `safe_distance`（默认 0.8 m）或前进超过 `forward_seconds`（默认 30 s）时转入原地旋转；旋转达到 `spin_seconds`（默认 3 s）后恢复前进。所有速度参数均可通过 ROS 参数调整。另设 `scan_timeout`（默认 0.5 s）：若未收到 LaserScan 或扫描数据过期，节点立即发布零速度，避免传感器中断时继续盲目前进。
+节点订阅 `/scan`，取正前方默认 ±15° 范围内有效测距的最小值。小于 `safe_distance`（默认 0.8 m）或前进超过 `forward_seconds`（默认 30 s）时转入原地旋转；旋转达到 `spin_seconds`（默认 3 s）后恢复前进。所有速度参数均可通过 ROS 参数调整。另设 `scan_timeout`（默认 0.5 s）：若未收到 LaserScan、扫描数据过期，或前方扇区没有任何有效读数，节点立即发布零速度；未知空间不会被当成畅通道路。
 
 ```bash
 ros2 param set /wander safe_distance 0.5
@@ -100,4 +100,4 @@ ros2 run nav2_map_server map_saver_cli -f ~/lab3_ws/map
 
 ## 5. 验证边界
 
-GitHub CI 只验证键位映射、加速度限幅、LaserScan 前向扇区筛选和避障状态切换。Gazebo 键盘驾驶、真实避障行为、bag 录制与 SLAM 地图质量必须在课程 ROS 2 环境实测。
+GitHub CI 只验证键位映射、加速度限幅、LaserScan 前向扇区筛选、无效/未知测距时的安全停车和避障状态切换。Gazebo 键盘驾驶、真实避障行为、bag 录制与 SLAM 地图质量必须在课程 ROS 2 环境实测。
