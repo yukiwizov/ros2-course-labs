@@ -23,7 +23,7 @@ string message
 Feedback:
 ```text
 int32 reached_index
-geometry_msgs/Point reached_point
+geometry_msgs/Point point_arrived
 string status
 ```
 
