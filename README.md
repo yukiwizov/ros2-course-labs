@@ -15,9 +15,9 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 .
 ├── docs/                 # Course-wide setup and experiment index
 ├── labs/
-│   ├── 10-30-ros-graph/  # Workspaces, namespaces, topics, multi-robot graph
+│   ├── 10-30-ros-graph/  # robot_core, robot_monitor, robot_bringup and graph demos
 │   ├── 11-06-patrol/     # Custom service/action patrol controller
-│   ├── 11-20-nav2/       # Map-based Nav2 launch wrapper
+│   ├── 11-20-nav2/       # Nav2 launch wrapper and robot_nav waypoint client
 │   └── 11-27-followbot/  # Camera-based yellow-line follower
 ├── reports/              # Chinese report drafts and result checklists
 └── scripts/              # Environment checks and helper scripts
@@ -25,22 +25,22 @@ A collection of ROS 2 Humble course experiments, source code, launch files, docu
 
 ## Current implementation status
 
-- **10/30**: namespace-aware publisher/subscriber example and two-namespace launch file committed. Separate keyboard teleoperation is documented using `teleop_twist_keyboard`; verify the exact robot command topics against the course setup.
+- **10/30**: required `robot_core` driver/sensor/teleop, `robot_monitor/monitor`, and `robot_bringup` packages committed. Includes single-robot and `/robot_1` + `/robot_2` launch files, String readings and keyboard teleop with topic remapping.
 - **11/6**: `Patrol.action`, `SwitchMode.srv`, and a waypoint patrol controller with keyboard mode switching and safety timeouts committed.
-- **11/20**: configurable launch wrapper around TurtleBot3 Navigation2 committed; map and assignment-specific parameters remain to be supplied by the course workflow.
+- **11/20**: configurable TurtleBot3 Nav2 launch wrapper and `robot_nav/nav_goals` waypoint client committed. The course map and actual navigation run remain to be verified.
 - **11/27**: HSV yellow-line follower, debug image publishers, launch file, and safe-stop watchdog committed.
 
 Chinese report drafts are in [reports/](reports/README.md). They intentionally leave personal details, measured results, and screenshots blank until the experiments are actually run.
 
-See [docs/experiment-index.md](docs/experiment-index.md) for scope and verification state.
+See [docs/experiment-index.md](docs/experiment-index.md) for the recovered requirements and verification state.
 
 ## Checks
 
 GitHub Actions workflows are configured to:
 - compile Python source files and validate ROS package XML;
-- build the implemented ROS packages in an Ubuntu 22.04 / ROS 2 Humble colcon workspace.
+- build the source packages in an Ubuntu 22.04 / ROS 2 Humble colcon workspace.
 
-The workflows have been added, but their run results must be checked before marking CI as passed. The Nav2 runtime dependency is skipped by CI because the wrapper can be source-built independently; Nav2 must still be installed to run the launch file.
+The Nav2 runtime stacks are excluded from CI dependency installation; their source wrapper and waypoint-client packages are still included in the source build. Install `turtlebot3_navigation2` and `nav2_simple_commander` in the course environment before running the Nav2 experiment.
 
 For a local package-availability diagnostic:
 
