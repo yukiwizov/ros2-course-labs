@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Headless checks for the 11/13 key mapping, acceleration ramp and Wander FSM."""
 import math
+import time
 
 import rclpy
 from rclpy.duration import Duration
@@ -47,6 +48,10 @@ def main():
         node.state_change_time = node.get_clock().now() - Duration(seconds=4.0)
         node.timer_cb()
         assert node.driving_forward, 'spin timeout should return to forward state'
+
+        node.last_scan_time = time.monotonic() - 1.0
+        node.timer_cb()
+        assert not node.scan_is_fresh(), 'stale LaserScan must be detected'
         print('11/13 robot_lab smoke test passed: keys, ramp, scan sector and FSM.')
     finally:
         node.destroy_node()
