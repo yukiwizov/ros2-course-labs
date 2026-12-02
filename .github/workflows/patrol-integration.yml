@@ -33,7 +33,7 @@ jobs:
       - name: Install ROS build and screenshot utilities
         run: |
           apt-get update
-          apt-get install -y python3-colcon-common-extensions xvfb xterm imagemagick
+          apt-get install -y python3-colcon-common-extensions ros-humble-ament-cmake ros-humble-ament-cmake-python ros-humble-rosidl-default-generators ros-humble-rosidl-default-runtime xvfb xterm imagemagick
       - name: Build patrol interfaces and action/service nodes
         run: |
           colcon build --base-paths labs/11-06-patrol/patrol_interfaces labs/11-06-patrol/patrol_robot --build-base /tmp/patrol_build --install-base /tmp/patrol_install
