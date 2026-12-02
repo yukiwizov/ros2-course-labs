@@ -86,4 +86,7 @@ kill -INT -- "-$ACTIONS_XTERM_PID" 2>/dev/null || true
 sleep 1
 kill -KILL -- "-$ACTIONS_XTERM_PID" 2>/dev/null || true
 identify "$OUT/nav2_actions.png"
-echo 'Nav2 localization and navigate_to_pose integration completed.'
+sleep 5
+timeout --kill-after=5s 15s import -window root "$OUT/nav2_rviz.png"
+identify "$OUT/nav2_rviz.png"
+echo 'Nav2 localization, RViz visualization and navigate_to_pose integration completed.'

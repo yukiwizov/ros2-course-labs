@@ -30,7 +30,7 @@ LABS = {
               "map_required": True},
     "11-20": {"label": "11月20日-Nav2自主导航",
               "packages": ["labs/11-20-nav2/course_nav2", "labs/11-20-nav2/robot_nav"],
-              "report": "reports/11-20-nav2-zh.md", "screenshots": 3,
+              "report": "reports/11-20-nav2-zh.md", "screenshots": 4,
               "map_required": True},
     "11-27": {"label": "11月27日-Follow-bot视觉巡线",
               "packages": ["labs/11-27-followbot/visual_follow"],
