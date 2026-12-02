@@ -9,6 +9,7 @@ on:
       - 'scripts/validate_rosbag.py'
       - 'scripts/validate_nav_map.py'
       - 'labs/11-13-teleop-wander/**'
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
@@ -22,11 +23,11 @@ permissions:
   contents: read
 concurrency:
   group: gazebo-mapping-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   gazebo-mapping:
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     container:
       image: ros:humble-ros-base-jammy
     defaults:
@@ -39,6 +40,7 @@ jobs:
           apt-get update
           apt-get install -y ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo ros-humble-slam-toolbox ros-humble-nav2-map-server ros-humble-rviz2 python3-yaml xvfb imagemagick libgl1-mesa-dri
       - name: Run Gazebo bag recording, SLAM replay, map save and RViz capture
+        timeout-minutes: 35
         run: bash scripts/ci_gazebo_mapping.sh
       - name: Upload real simulation artifacts
         if: always()

@@ -14,21 +14,38 @@ export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
 WORLD="$MODEL_SHARE/worlds/turtlebot3_world.world"
 GZ_PID= RSP_PID= SPAWN_PID= BAG_PID= SLAM_PID= XVFB_PID= RVIZ_PID=
 
+# Launch long-running ROS processes in their own process groups. Sending a
+# signal only to "ros2 launch" can leave its Gazebo child alive indefinitely.
+stop_group() {
+  local pid="$1"
+  [[ -n "$pid" ]] || return 0
+  kill -0 "$pid" 2>/dev/null || return 0
+  kill -INT -- "-$pid" 2>/dev/null || true
+  for _ in $(seq 1 30); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  kill -TERM -- "-$pid" 2>/dev/null || true
+  sleep 1
+  kill -KILL -- "-$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+}
+
 cleanup() {
   for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$BAG_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do
-    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then kill -INT "$pid" 2>/dev/null || true; fi
+    stop_group "$pid"
   done
 }
 trap cleanup EXIT
 
 echo '[1/5] Starting headless Gazebo Classic and TurtleBot3 Waffle'
-ros2 launch gazebo_ros gzserver.launch.py world:="$WORLD" >"$OUT/gzserver.log" 2>&1 &
+setsid ros2 launch gazebo_ros gzserver.launch.py world:="$WORLD" >"$OUT/gzserver.log" 2>&1 &
 GZ_PID=$!
 sleep 8
-ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
+setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
 RSP_PID=$!
 sleep 3
-ros2 launch turtlebot3_gazebo spawn_turtlebot3.launch.py x_pose:=-2.0 y_pose:=-0.5 >"$OUT/spawn.log" 2>&1 &
+setsid ros2 launch turtlebot3_gazebo spawn_turtlebot3.launch.py x_pose:=-2.0 y_pose:=-0.5 >"$OUT/spawn.log" 2>&1 &
 SPAWN_PID=$!
 for attempt in $(seq 1 60); do
   if ros2 topic list 2>/dev/null | grep -qx '/scan'; then break; fi
@@ -38,22 +55,18 @@ timeout 20 ros2 topic echo /scan --once >/dev/null
 timeout 20 ros2 topic echo /odom --once >/dev/null
 
 echo '[2/5] Recording real simulated sensor/TF data and moving the robot'
-ros2 bag record --use-sim-time --qos-profile-overrides-path labs/11-13-teleop-wander/rosbag_qos.yaml -o "$OUT/scan_demo" /scan /tf /tf_static /odom >"$OUT/rosbag_record.log" 2>&1 &
+setsid ros2 bag record --use-sim-time --qos-profile-overrides-path labs/11-13-teleop-wander/rosbag_qos.yaml -o "$OUT/scan_demo" /scan /tf /tf_static /odom >"$OUT/rosbag_record.log" 2>&1 &
 BAG_PID=$!
 sleep 4
 python3 scripts/ci_drive_square.py
 sleep 3
-kill -INT "$BAG_PID"
-wait "$BAG_PID" || true
+stop_group "$BAG_PID"
 BAG_PID=
 python3 scripts/validate_rosbag.py "$OUT/scan_demo"
 ros2 bag info "$OUT/scan_demo" >"$OUT/rosbag_info.txt"
 
 echo '[3/5] Stopping Gazebo before deterministic bag replay'
-for pid in "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do
-  if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then kill -INT "$pid" 2>/dev/null || true; fi
-done
-wait "$GZ_PID" 2>/dev/null || true
+for pid in "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do stop_group "$pid"; done
 GZ_PID= RSP_PID= SPAWN_PID=
 sleep 3
 
@@ -62,9 +75,9 @@ Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
 XVFB_PID=$!
 export DISPLAY=:99
 sleep 2
-ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true >"$OUT/slam_toolbox.log" 2>&1 &
+setsid ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true >"$OUT/slam_toolbox.log" 2>&1 &
 SLAM_PID=$!
-rviz2 -d labs/11-13-teleop-wander/rviz_mapping.rviz --ros-args -p use_sim_time:=true >"$OUT/rviz.log" 2>&1 &
+setsid rviz2 -d labs/11-13-teleop-wander/rviz_mapping.rviz --ros-args -p use_sim_time:=true >"$OUT/rviz.log" 2>&1 &
 RVIZ_PID=$!
 sleep 8
 ros2 bag play --clock=20 "$OUT/scan_demo" >"$OUT/rosbag_play.log" 2>&1
