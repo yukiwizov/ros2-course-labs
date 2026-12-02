@@ -16,7 +16,11 @@ class NavGoals(BasicNavigator):
             'waypoints',
             [0.5, 0.0, 0.0, 1.0, 0.0, 1.57])
         self.declare_parameter('frame_id', 'map')
+        self.declare_parameter('max_cycles', 0)
         self.frame_id = str(self.get_parameter('frame_id').value)
+        self.max_cycles = int(self.get_parameter('max_cycles').value)
+        if self.max_cycles < 0:
+            raise ValueError('max_cycles must be zero (unlimited) or a positive integer')
         raw = self.get_parameter('waypoints').value
         self.waypoints = self.parse_waypoints(raw)
         self._last_feedback_log = 0.0
@@ -81,12 +85,22 @@ class NavGoals(BasicNavigator):
             raise ValueError('waypoint_count must be positive')
         return (index + 1) % waypoint_count
 
+    @staticmethod
+    def cycle_limit_reached(completed_waypoints, waypoint_count, max_cycles):
+        """Return true once the requested number of complete waypoint cycles is done."""
+        if waypoint_count <= 0:
+            raise ValueError('waypoint_count must be positive')
+        if max_cycles < 0:
+            raise ValueError('max_cycles cannot be negative')
+        return max_cycles > 0 and completed_waypoints >= max_cycles * waypoint_count
+
     def run_waypoints(self):
         self.get_logger().info('Waiting for Nav2 to become active...')
         # Wait for lifecycle activation. AMCL still needs an initial pose
         # supplied from RViz (2D Pose Estimate) before navigation goals are sent.
         self.waitUntilNav2Active()
         waypoint_index = 0
+        completed_waypoints = 0
         while rclpy.ok():
             x, y, yaw = self.waypoints[waypoint_index]
             self.get_logger().info(
@@ -104,6 +118,12 @@ class NavGoals(BasicNavigator):
             if result != TaskResult.SUCCEEDED:
                 self.get_logger().error(
                     'Stopping waypoint patrol after a failed navigation task')
+                break
+            completed_waypoints += 1
+            if self.cycle_limit_reached(
+                    completed_waypoints, len(self.waypoints), self.max_cycles):
+                self.get_logger().info(
+                    f'Completed {self.max_cycles} full waypoint cycles; stopping cleanly.')
                 break
             waypoint_index = self.next_waypoint_index(
                 waypoint_index, len(self.waypoints))
