@@ -2,8 +2,8 @@
 
 **姓名：**（填写）  
 **学号：**（填写）  
-**实验日期：**（填写）  
-**环境：** Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle / Gazebo Classic（填写实际版本）
+**实验日期：** 2026-12-02（自动化仿真记录）  
+**环境：** Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle / Gazebo Classic 11.10.2
 
 ## 一、实验目的
 
@@ -105,15 +105,13 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | `/tf_static` transient-local 录包 QoS 配置 | GitHub Actions：配置结构检查通过 |
 | Gazebo 中键盘驾驶（课程 key_publisher + keys_to_twist） | （仍需在课程环境实测；CI 当前模拟轨迹使用专用驱动脚本） |
 | Gazebo 中 Wanderbot 节点实际避障 | （仍需在课程环境实测；合成 LaserScan 控制逻辑已通过 CI） |
-| Gazebo 中真实模拟传感器 rosbag 录制 | GitHub Actions Gazebo Classic：已录得 2,706 条消息（/scan 162、/odom 956、/tf 1,587、/tf_static 1）；bag metadata 预检通过 |
-| SLAM Toolbox 离线建图 | （待在课程环境实测） |
-| map.pgm / map.yaml 保存及 PGM 结构预检 | （待附真实文件；可用 validate_nav_map.py 检查） |
+| Gazebo 中真实模拟传感器 rosbag 录制 | Gazebo Classic 11.10.2：2,700 条消息，时长 32.4 s；/scan 162、/odom 954、/tf 1,583、/tf_static 1；bag metadata 预检通过 |
+| SLAM Toolbox bag 回放建图 | Gazebo bag 回放后成功生成 /map；Nav2 map_saver_cli 保存地图，RViz Map + LaserScan 显示正常 |
+| map.pgm / map.yaml 保存及 PGM 结构预检 | 已保存并通过 validate_nav_map.py：85×102 px，0.05 m/cell，origin=(-2.95,-2.56,0)；PGM P5 / 255 |
 
-**截图 1：** 键盘遥控时的 Gazebo 与 /cmd_vel 输出  
-**截图 2：** Wanderbot 接近障碍物时的避障过程  
-**截图 3：** rosbag info 输出  
-**截图 4：** RViz 中回放构建的地图  
-**附件：** 实际生成的 map.pgm、map.yaml（不得用示例或合成图替代）
+**已取得的真实仿真证据：** `rviz_map.png`（RViz Map + LaserScan 截图）、`map.pgm`、`map.yaml`、`scan_demo/`（SQLite rosbag，约 1.7 MiB）及 `rosbag_info.txt`，均已随 GitHub Actions 仿真产物保存。地图为局部覆盖结果（85×102 px），不是完整房间地图。
+
+**尚待补充的课程行为截图：** 键盘遥控实际驱动、Wanderbot 节点实际避障。当前 Gazebo 自动化地图流程中的运动轨迹由固定速度方形驱动脚本产生，用于验证传感器录包、SLAM 回放和地图保存；不能把它记作键盘遥控或 Wanderbot 的实际运行证据。
 
 ## 五、思考题
 
@@ -131,4 +129,4 @@ YAML 中的 `occupied_thresh` 和 `free_thresh` 是将图像像素值转换为�
 
 ## 六、实验总结
 
-（结合真实运行结果填写：键盘输入响应、加速度限制效果、避障切换表现、地图覆盖范围、回环效果及误差来源。）
+本次 Gazebo Classic 自动化运行成功完成 TurtleBot3 Waffle 生成、传感器数据录制、SLAM Toolbox 回放、地图保存和 RViz 显示。bag 共 2,700 条消息，地图为 85×102 栅格、分辨率 0.05 m/cell。该地图验证了数据链路与保存流程，但覆盖范围有限，后续应延长机器人行驶路径并重复经过已观测区域以改善地图完整度。键盘遥控和 Wanderbot 的 Gazebo 闭环行为尚未在本次自动化运行中验收，不能据 CI 合成测试替代。
