@@ -57,6 +57,11 @@ def main():
         start_new_session=True, close_fds=True)
     os.close(slave_fd)
     transcript = bytearray()
+    def capture_screen(name):
+        time.sleep(0.3)
+        subprocess.run(['import', '-window', 'root', str(output_dir / name)],
+                       check=True, timeout=10.0)
+
     try:
         deadline = time.monotonic() + 8.0
         while time.monotonic() < deadline:
@@ -80,10 +85,13 @@ def main():
             node.wait_for(start, predicate, description)
 
         press('w', lambda linear, angular: linear > 0.05, 'W forward')
+        capture_screen('keyboard_forward.png')
         press('s', lambda linear, angular: abs(linear) < 0.01 and abs(angular) < 0.01, 'S stop after forward')
         press('a', lambda linear, angular: angular > 0.1, 'A rotate left')
+        capture_screen('keyboard_rotate_left.png')
         press('s', lambda linear, angular: abs(linear) < 0.01 and abs(angular) < 0.01, 'S stop after left')
         press('d', lambda linear, angular: angular < -0.1, 'D rotate right')
+        capture_screen('keyboard_rotate_right.png')
         press('s', lambda linear, angular: abs(linear) < 0.01 and abs(angular) < 0.01, 'S stop after right')
         press('x', lambda linear, angular: linear < -0.05, 'X reverse')
         press('s', lambda linear, angular: abs(linear) < 0.01 and abs(angular) < 0.01, 'S final stop')
