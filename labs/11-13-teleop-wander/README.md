@@ -116,3 +116,10 @@ python3 scripts/validate_nav_map.py ~/lab3_ws/map.yaml
 ```
 
 rosbag 检查器会核对 `/scan`、`/tf`、`/tf_static`、`/odom` 的类型、消息数量及 bag 数据文件是否存在；地图检查器会解析 PGM 头部和像素数据长度。它们只做结构预检，不代表 SLAM 回放成功或地图几何质量合格。
+
+
+## Automated Gazebo evidence
+
+The repository's **Gazebo mapping integration** workflow builds and runs the actual `robot_lab` nodes in a headless TurtleBot3 Waffle simulation. It records a real `/scan /tf /tf_static /odom /cmd_vel` rosbag, runs Wanderbot and the PTY keyboard publisher plus Twist converter, replays the bag through SLAM Toolbox, saves and validates `map.pgm/map.yaml`, and captures RViz and terminal evidence.
+
+The uploaded workflow artifact contains `wander_metrics.txt`, `keyboard_teleop_metrics.txt`, the corresponding command CSVs and screenshots (`wander_cmd_vel.png`, `wander_rotate.png`, `keyboard_forward.png`, `keyboard_rotate_left.png`, `keyboard_rotate_right.png`), `rosbag_info.png`, `rviz_map.png`, the saved map and the rosbag directory. The scripted square path is only used to add mapping coverage; it is not a substitute for the keyboard or Wanderbot tests.
