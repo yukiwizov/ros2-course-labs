@@ -80,10 +80,11 @@ model.write_text(content, encoding="utf-8")
 PY
 echo "GAZEBO_PLUGIN_PATH=$GAZEBO_PLUGIN_PATH" >"$OUT/gazebo_environment.txt"
 test -f "$(ros2 pkg prefix gazebo_ros)/lib/libgazebo_ros_factory.so"
-setsid gzserver --verbose "$COURSE/worlds/course_ros2.world" \
+setsid gzserver --verbose \
   -s libgazebo_ros_init.so \
   -s libgazebo_ros_factory.so \
-  -s libgazebo_ros_force_system.so >"$OUT/gzserver.log" 2>&1 &
+  -s libgazebo_ros_force_system.so \
+  "$COURSE/worlds/course_ros2.world" >"$OUT/gzserver.log" 2>&1 &
 GZ_PID=$!
 for attempt in $(seq 1 30); do
   if ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then break; fi
@@ -149,7 +150,7 @@ visual = ET.SubElement(link, "visual", {"name": "ci_yellow_test_stripe"})
 ET.SubElement(visual, "pose").text = "0 4.2 0.055 0 0 0"
 geometry = ET.SubElement(visual, "geometry")
 box = ET.SubElement(geometry, "box")
-ET.SubElement(box, "size").text = "2.5 0.08 0.01"
+ET.SubElement(box, "size").text = "2.5 0.18 0.01"
 material = ET.SubElement(visual, "material")
 ET.SubElement(material, "ambient").text = "1 1 0 1"
 ET.SubElement(material, "diffuse").text = "1 1 0 1"
