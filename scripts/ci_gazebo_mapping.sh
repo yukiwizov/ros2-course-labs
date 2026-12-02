@@ -88,9 +88,9 @@ echo '[2/5] Recording real simulated sensor/TF data and moving the robot'
 setsid ros2 bag record --use-sim-time --qos-profile-overrides-path labs/11-13-teleop-wander/rosbag_qos.yaml -o "$OUT/scan_demo" /scan /tf /tf_static /odom /cmd_vel >"$OUT/rosbag_record.log" 2>&1 &
 BAG_PID=$!
 sleep 4
-setsid ros2 run robot_lab wander --ros-args -p safe_distance:=0.5 -p linear_speed:=0.12 -p angular_speed:=0.6 -p spin_seconds:=1.0 -p forward_seconds:=5.0 >"$OUT/wander.log" 2>&1 &
+setsid ros2 run robot_lab wander --ros-args -p use_sim_time:=true -p safe_distance:=0.5 -p linear_speed:=0.12 -p angular_speed:=0.6 -p spin_seconds:=1.0 -p forward_seconds:=5.0 >"$OUT/wander.log" 2>&1 &
 WANDER_PID=$!
-timeout --kill-after=5s 25s python3 scripts/ci_capture_wander.py "$OUT" 15
+timeout --kill-after=5s 25s python3 scripts/ci_capture_wander.py "$OUT" 18
 stop_group "$WANDER_PID"
 WANDER_PID=
 python3 scripts/ci_drive_square.py
