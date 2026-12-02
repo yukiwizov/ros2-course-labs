@@ -6,7 +6,7 @@ from pathlib import Path
 
 import rclpy
 from geometry_msgs.msg import PoseStamped
-from nav_msgs.msg import Path
+from nav_msgs.msg import Path as NavPath
 from PIL import Image, ImageDraw
 import yaml
 import csv
@@ -38,7 +38,7 @@ def main():
     feedback_count = 0
     plan_points = []
     navigator.create_subscription(
-        Path, '/plan',
+        NavPath, '/plan',
         lambda msg: plan_points.__setitem__(slice(None), [
             (float(p.pose.position.x), float(p.pose.position.y)) for p in msg.poses
         ]), 10)
