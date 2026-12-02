@@ -97,6 +97,9 @@ def main():
         if response is None or not response.success:
             raise RuntimeError('Gazebo could not query the Waffle pose')
         state = response.state
+        # GetEntityState may leave EntityState.name empty; SetEntityState
+        # requires the exact Gazebo model name in the request.
+        state.name = 'waffle'
         q = state.pose.orientation
         yaw = math.atan2(
             2.0 * (q.w * q.z + q.x * q.y),
