@@ -21,13 +21,14 @@ ros2 node list >"$OUT/ros_nodes.txt"
 ros2 topic list -t >"$OUT/ros_topics.txt"
 ros2 topic info /robot_1/cmd_vel --verbose >"$OUT/robot_1_cmd_vel_info.txt"
 ros2 topic info /robot_2/cmd_vel --verbose >"$OUT/robot_2_cmd_vel_info.txt"
+python3 scripts/ci_render_ros_graph.py "$OUT/ros_graph.png"
 setsid ros2 run robot_core teleop_fanout >"$OUT/teleop_fanout.log" 2>&1 &
 FANOUT_PID=$!
 sleep 3
 setsid xterm -T "ROS graph nodes and topics" -geometry 120x30+0+0 -e bash -lc "ros2 node list; echo; ros2 topic list; sleep 10" >"$OUT/graph_xterm.log" 2>&1 &
 GRAPH_XTERM_PID=$!
 sleep 2
-timeout --kill-after=5s 10s import -window root "$OUT/ros_graph.png"
+timeout --kill-after=5s 10s import -window root "$OUT/ros_graph_terminal.png"
 kill -INT -- "-$GRAPH_XTERM_PID" 2>/dev/null || true
 sleep 1
 kill -KILL -- "-$GRAPH_XTERM_PID" 2>/dev/null || true

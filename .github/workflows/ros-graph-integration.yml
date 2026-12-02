@@ -6,6 +6,7 @@ on:
       - '.github/workflows/ros-graph-integration.yml'
       - 'scripts/ci_ros_graph.sh'
       - 'scripts/ci_ros_graph_evidence.py'
+      - 'scripts/ci_render_ros_graph.py'
       - 'labs/10-30-ros-graph/**'
   pull_request:
     branches: [main]
@@ -33,7 +34,7 @@ jobs:
       - name: Install ROS build and screenshot utilities
         run: |
           apt-get update
-          apt-get install -y python3-colcon-common-extensions xvfb xterm imagemagick
+          apt-get install -y python3-colcon-common-extensions xvfb xterm imagemagick graphviz
       - name: Build the dual-robot graph packages
         run: |
           colcon build --base-paths labs/10-30-ros-graph/robot_core labs/10-30-ros-graph/robot_monitor labs/10-30-ros-graph/robot_bringup --build-base /tmp/graph_build --install-base /tmp/graph_install
