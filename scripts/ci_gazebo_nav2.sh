@@ -55,7 +55,7 @@ echo '[2/3] Setting AMCL initial pose and sending a real navigation goal'
 timeout --kill-after=10s 240s python3 scripts/ci_nav2_goal.py --ros-args -p use_sim_time:=true >"$OUT/nav2_goal.log" 2>&1
 echo '[3/4] Exercising the submitted robot_nav waypoint client'
 set +e
-timeout --signal=INT --kill-after=5s 45s ros2 run robot_nav nav_goals --ros-args -p use_sim_time:=true -p waypoints:="[0.3,0.2,0.0,-0.2,0.2,0.0]" >"$OUT/robot_nav_waypoints.log" 2>&1
+timeout --signal=INT --kill-after=5s 45s ros2 run robot_nav nav_goals --ros-args -p use_sim_time:=true -p waypoints:="[0.6,0.2,0.0,-0.5,0.0,0.0]" >"$OUT/robot_nav_waypoints.log" 2>&1
 waypoint_status=$?
 set -e
 if [[ "$waypoint_status" -ne 0 && "$waypoint_status" -ne 124 && "$waypoint_status" -ne 130 ]]; then
@@ -63,6 +63,13 @@ if [[ "$waypoint_status" -ne 0 && "$waypoint_status" -ne 124 && "$waypoint_statu
   exit "$waypoint_status"
 fi
 grep -q 'Waypoint reached successfully' "$OUT/robot_nav_waypoints.log"
+setsid xterm -T "Nav2 navigation result" -geometry 120x30+0+0 -e bash -lc "cat '$OUT/nav2_metrics.txt'; echo; tail -n 12 '$OUT/robot_nav_waypoints.log'; sleep 10" >"$OUT/nav2_xterm.log" 2>&1 &
+XTERM_PID=$!
+sleep 2
+timeout --kill-after=5s 10s import -window root "$OUT/nav2_goal_terminal.png"
+kill -INT -- "-$XTERM_PID" 2>/dev/null || true
+sleep 1
+kill -KILL -- "-$XTERM_PID" 2>/dev/null || true
 sleep 5
 
 echo '[4/4] Capturing Nav2 RViz result'

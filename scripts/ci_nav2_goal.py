@@ -6,14 +6,22 @@ from pathlib import Path
 
 import rclpy
 from geometry_msgs.msg import PoseStamped
+from nav_msgs.msg import Path
+from PIL import Image, ImageDraw
+import yaml
+import csv
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 
 
-def make_pose(navigator, x, y, yaw=0.0):
+def make_pose(navigator, x, y, yaw=0.0, stamp_now=True):
     import math
     pose = PoseStamped()
     pose.header.frame_id = 'map'
-    pose.header.stamp = navigator.get_clock().now().to_msg()
+    if stamp_now:
+        pose.header.stamp = navigator.get_clock().now().to_msg()
+    else:
+        pose.header.stamp.sec = 0
+        pose.header.stamp.nanosec = 0
     pose.pose.position.x = float(x)
     pose.pose.position.y = float(y)
     pose.pose.orientation.z = math.sin(float(yaw) / 2.0)
@@ -28,11 +36,17 @@ def main():
     navigator = BasicNavigator(node_name='ci_nav2_goal')
     started = time.monotonic()
     feedback_count = 0
+    plan_points = []
+    navigator.create_subscription(
+        Path, '/plan',
+        lambda msg: plan_points.__setitem__(slice(None), [
+            (float(p.pose.position.x), float(p.pose.position.y)) for p in msg.poses
+        ]), 10)
     try:
-        navigator.setInitialPose(make_pose(navigator, 0.0, 0.0, 0.0))
+        navigator.setInitialPose(make_pose(navigator, 0.0, 0.0, 0.0, stamp_now=False))
         navigator.waitUntilNav2Active()
         time.sleep(3.0)
-        goal = make_pose(navigator, 0.3, 0.2, 0.0)
+        goal = make_pose(navigator, 0.6, 0.2, 0.0)
         navigator.goToPose(goal)
         deadline = time.monotonic() + 180.0
         while rclpy.ok() and not navigator.isTaskComplete():
@@ -45,8 +59,30 @@ def main():
                 navigator.cancelTask()
                 raise TimeoutError('Nav2 goal did not complete within 180 seconds')
             time.sleep(0.2)
+        for _ in range(5):
+            rclpy.spin_once(navigator, timeout_sec=0.1)
         result = navigator.getResult()
         elapsed = time.monotonic() - started
+        with (out / 'nav2_plan.csv').open('w', newline='', encoding='utf-8') as handle:
+            writer = csv.writer(handle)
+            writer.writerow(['x_map', 'y_map'])
+            writer.writerows(plan_points)
+        map_yaml = Path('/tmp/mapping_artifacts/map.yaml')
+        map_data = yaml.safe_load(map_yaml.read_text(encoding='utf-8'))
+        map_image = Image.open(map_yaml.parent / map_data['image']).convert('RGB')
+        draw = ImageDraw.Draw(map_image)
+        resolution = float(map_data['resolution'])
+        origin_x, origin_y = map_data['origin'][:2]
+        height = map_image.height
+        def pixel(point):
+            return (round((point[0] - origin_x) / resolution),
+                    height - 1 - round((point[1] - origin_y) / resolution))
+        if len(plan_points) > 1:
+            draw.line([pixel(point) for point in plan_points], fill=(255, 40, 40), width=2)
+        draw.ellipse((*[v - 3 for v in pixel((0.0, 0.0))], *[v + 3 for v in pixel((0.0, 0.0))]), fill=(40, 100, 255))
+        draw.ellipse((*[v - 3 for v in pixel((0.6, 0.2))], *[v + 3 for v in pixel((0.6, 0.2))]), fill=(40, 220, 80))
+        draw.text((4, 4), 'Start (blue) / Goal (green) / Nav2 plan (red)', fill=(255, 0, 0))
+        map_image.save(out / 'nav2_map_plan.png')
         result_name = {
             TaskResult.SUCCEEDED: 'SUCCEEDED',
             TaskResult.CANCELED: 'CANCELED',
@@ -54,7 +90,7 @@ def main():
         }.get(result, str(result))
         metrics = (
             'initial_pose_map=(0.0,0.0,0.0)\n'
-            'goal_pose_map=(0.3,0.2,0.0)\n'
+            'goal_pose_map=(0.6,0.2,0.0)\n'
             f'result={result_name}\n'
             f'elapsed_seconds={elapsed:.2f}\n'
             f'feedback_messages={feedback_count}\n'
