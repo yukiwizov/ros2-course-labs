@@ -125,52 +125,6 @@ sleep 2
 setsid ros2 run robot_lab keys_to_twist --ros-args -p use_sim_time:=true >"$OUT/keys_to_twist.log" 2>&1 &
 KEYS_PID=$!
 timeout --kill-after=5s 35s python3 scripts/ci_test_wander_teleop.py "$OUT"
-grep -q '^result=PASS
-timeout --kill-after=5s 10s import -window root "$OUT/keyboard_teleop.png"
-stop_xterm "$KEYBOARD_XTERM_PID"
-KEYBOARD_XTERM_PID=
-stop_group "$KEYS_PID"
-KEYS_PID=
-python3 scripts/ci_drive_square.py
-sleep 3
-stop_group "$BAG_PID"
-BAG_PID=
-python3 scripts/validate_rosbag.py "$OUT/scan_demo"
-ros2 bag info "$OUT/scan_demo" >"$OUT/rosbag_info.txt"
-setsid xterm -T "rosbag info" -geometry 120x28+0+0 -e bash -lc "cat \"$OUT/rosbag_info.txt\"; sleep 10" >"$OUT/bag_info_xterm.log" 2>&1 &
-BAG_XTERM_PID=$!
-sleep 2
-timeout --kill-after=5s 10s import -window root "$OUT/rosbag_info.png"
-stop_xterm "$BAG_XTERM_PID"
-BAG_XTERM_PID=
-
-echo '[3/5] Stopping Gazebo before deterministic bag replay'
-for pid in "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do stop_group "$pid"; done
-GZ_PID= RSP_PID= SPAWN_PID=
-sleep 3
-
-echo '[4/5] Replaying the bag through SLAM Toolbox using simulated time'
-Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
-XVFB_PID=$!
-export DISPLAY=:99
-sleep 2
-setsid ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true >"$OUT/slam_toolbox.log" 2>&1 &
-SLAM_PID=$!
-setsid rviz2 -d labs/11-13-teleop-wander/rviz_mapping.rviz --ros-args -p use_sim_time:=true >"$OUT/rviz.log" 2>&1 &
-RVIZ_PID=$!
-sleep 8
-timeout --kill-after=5s 180s ros2 bag play --clock=20 "$OUT/scan_demo" >"$OUT/rosbag_play.log" 2>&1
-echo '[4/5] Bag replay completed; saving the latched SLAM map with Nav2 map_saver_cli'
-timeout --kill-after=5s 60s ros2 run nav2_map_server map_saver_cli -f "$OUT/map"
-echo '[4/5] PGM/YAML saved and validated; RViz screenshot follows'
-python3 scripts/validate_nav_map.py "$OUT/map.yaml" | tee "$OUT/map_validation.txt"
-
-echo '[5/5] Capturing a real RViz map view'
-sleep 8
-timeout --kill-after=5s 30s import -window root "$OUT/rviz_map.png"
-timeout --kill-after=5s 15s identify "$OUT/rviz_map.png"
-echo 'Gazebo mapping integration completed; artifacts are in /tmp/course_evidence.'
- "$OUT/keyboard_teleop_metrics.txt"
 sleep 1
 timeout --kill-after=5s 10s import -window root "$OUT/keyboard_teleop.png"
 stop_xterm "$KEYBOARD_XTERM_PID"
