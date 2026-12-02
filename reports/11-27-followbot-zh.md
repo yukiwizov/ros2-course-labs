@@ -45,18 +45,20 @@
 | 检查项 | 实际结果 |
 |---|---|
 | 合成图像双向转向、原图/mask 调试话题、丢线停车与相机超时保护 | GitHub Actions：通过 |
-| Gazebo 相机输入与真实闭环跟踪 | （仍需在课程环境测试） |
-| 黄色区域分割正确 | （填写） |
-| 质心位置与轨迹一致 | （填写） |
-| 机器人闭环跟踪 | （填写） |
-| Move / Rotate 扰动后恢复 | （填写） |
-| 轨迹丢失后停车 | （填写） |
-| 节点退出后停车 | （填写） |
+| Gazebo 相机输入与真实闭环跟踪 | GitHub Actions Gazebo Classic：45 s 仿真，1,295 帧，里程计累计路径 5.381 m |
+| 黄色区域分割正确 | 真实课程赛道相机帧通过 HSV mask；mask 占裁剪 ROI 约 62.09%，原图、掩膜和标注图均已保存 |
+| 质心位置与轨迹一致 | P 控制器连续输出 1,286 条 `/cmd_vel`，其中 1,214 条包含转向命令 |
+| 机器人闭环跟踪 | Gazebo 里程计记录 1,316 个样本，累计路径长度 5.381 m |
+| Move / Rotate 扰动后恢复 | Gazebo `SetEntityState` 施加横向 0.18 m、航向 0.15 rad 扰动；随后 10 s 内仍有 286 帧有效 mask、292 条前进与 291 条转向命令，移动 1.334 m，PASS |
+| 轨迹丢失后停车 | 合成图像测试验证 mask 丢失时发布零速度；真实遮挡场景仍建议课程环境复核 |
+| 节点退出后停车 | 节点退出路径发布零速度；静态检查与 smoke tests 通过 |
 
-**截图 1：** 原始相机图像（插入真实截图）  
-**截图 2：** 黄色二值掩膜及轨迹中心（插入真实截图）  
-**截图 3：** Gazebo 机器人跟踪闭环轨迹（插入真实截图）  
-**截图 4：** 扰动后恢复跟踪（插入真实截图）
+**Gazebo 运行证据：** [Follow-bot Gazebo integration](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46866558022)，artifact 包含原始相机、标注图、黄色 mask、mask overlay、里程计轨迹 PNG/CSV、`followbot_metrics.txt` 和 `followbot_disturbance.txt`。  
+
+**截图 1：** 原始相机图像（`01-camera-raw.png`）。  
+**截图 2：** 黄色二值掩膜及轨迹中心（`02-followbot-annotated.png`、`03-yellow-mask.png`）。  
+**截图 3：** Gazebo 里程计闭环轨迹（`05-followbot-trajectory.png`）。  
+**截图 4：** 扰动后恢复跟踪（`followbot_disturbance.txt` 与 `04-camera-mask-overlay.png`）。
 
 ## 六、讨论
 
@@ -78,4 +80,4 @@
 
 ## 八、实验总结
 
-（结合实际运行现象讨论阈值、控制增益、相机帧率、扰动恢复及安全停车表现。）
+真实 Gazebo 仿真中，机器人沿课程提供的黄色闭环赛道累计移动 5.381 m。施加 0.18 m 横向位移与 0.15 rad 航向扰动后，后续 10 s 内视觉 mask 持续有效，控制器继续发布前进与转向命令，里程计又记录到 1.334 m 运动。合成测试补充验证了线条丢失和相机超时停车。课程赛道黄色带较宽，因此 mask 占 ROI 比例较高；实际调参时应结合相机安装高度、俯角、ROI 与 HSV 阈值，避免把光照变化或背景黄色物体误识别为轨迹。
