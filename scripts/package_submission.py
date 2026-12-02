@@ -57,7 +57,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
         "",
         report_text,
     )
-    unresolved = any(marker in report_for_check for marker in ("（填写）", "(填写)", "（待", "（仍需", "（记录", "（结合", "（插入真实截图"))
+    unresolved = any(marker in report_for_check for marker in ("（填写）", "(填写)", "填写实际版本", "以实际环境为准", "待填写", "（待", "（仍需", "（记录", "（结合", "（插入真实截图"))
     if strict and unresolved:
         raise ValueError(f"{lab_key} report still contains unfinished placeholders")
 
