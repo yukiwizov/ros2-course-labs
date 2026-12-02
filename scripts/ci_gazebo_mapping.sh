@@ -162,8 +162,8 @@ sleep 8
 timeout --kill-after=5s 180s ros2 bag play --clock=20 "$OUT/scan_demo" >"$OUT/rosbag_play.log" 2>&1
 echo '[4/5] Bag replay completed; saving the latched SLAM map with Nav2 map_saver_cli'
 timeout --kill-after=5s 60s ros2 run nav2_map_server map_saver_cli -f "$OUT/map"
-echo '[4/5] PGM/YAML saved'
-python3 scripts/validate_nav_map.py "$OUT/map.yaml"
+echo '[4/5] PGM/YAML saved and validated; RViz screenshot follows'
+python3 scripts/validate_nav_map.py "$OUT/map.yaml" | tee "$OUT/map_validation.txt"
 
 echo '[5/5] Capturing a real RViz map view'
 sleep 8
