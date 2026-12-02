@@ -17,14 +17,14 @@ for attempt in $(seq 1 45); do
 done
 timeout --kill-after=5s 15s ros2 topic echo /robot_1/reading std_msgs/msg/String --once >/dev/null
 timeout --kill-after=5s 15s ros2 topic echo /robot_2/reading std_msgs/msg/String --once >/dev/null
-ros2 node list >"$OUT/ros_nodes.txt"
 ros2 topic list -t >"$OUT/ros_topics.txt"
+setsid ros2 run robot_core teleop_fanout >"$OUT/teleop_fanout.log" 2>&1 &
+FANOUT_PID=$!
+sleep 4
+ros2 node list >"$OUT/ros_nodes.txt"
 ros2 topic info /robot_1/cmd_vel --verbose >"$OUT/robot_1_cmd_vel_info.txt"
 ros2 topic info /robot_2/cmd_vel --verbose >"$OUT/robot_2_cmd_vel_info.txt"
 python3 scripts/ci_render_ros_graph.py "$OUT/ros_graph.png"
-setsid ros2 run robot_core teleop_fanout >"$OUT/teleop_fanout.log" 2>&1 &
-FANOUT_PID=$!
-sleep 3
 setsid xterm -T "ROS graph nodes and topics" -geometry 120x30+0+0 -e bash -lc "ros2 node list; echo; ros2 topic list; sleep 10" >"$OUT/graph_xterm.log" 2>&1 &
 GRAPH_XTERM_PID=$!
 sleep 2

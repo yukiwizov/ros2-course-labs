@@ -41,9 +41,11 @@ def main(args=None):
         pass
     finally:
         # Ensure both robot drivers receive a stop command on shutdown.
-        node.command_callback(Twist())
+        if rclpy.ok():
+            node.command_callback(Twist())
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

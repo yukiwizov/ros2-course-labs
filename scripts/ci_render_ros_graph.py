@@ -20,14 +20,18 @@ def main():
     rclpy.init()
     node = Node('ros_graph_evidence')
     try:
-        deadline = time.monotonic() + 8.0
+        deadline = time.monotonic() + 15.0
         topics = []
         while time.monotonic() < deadline:
             topics = node.get_topic_names_and_types()
-            if topics:
-                time.sleep(1.0)
+            command_endpoints_ready = all(
+                node.get_publishers_info_by_topic(topic)
+                and node.get_subscriptions_info_by_topic(topic)
+                for topic in ('/robot_1/cmd_vel', '/robot_2/cmd_vel'))
+            if topics and command_endpoints_ready:
+                time.sleep(0.5)
                 break
-            time.sleep(0.1)
+            time.sleep(0.2)
         topic_rows = []
         node_names = set()
         for topic, types in sorted(topics):
