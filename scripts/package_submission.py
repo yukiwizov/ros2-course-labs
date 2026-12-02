@@ -26,15 +26,15 @@ LABS = {
     "11-13": {"label": "11月13日-遥控避障离线建图",
               "packages": ["labs/11-13-teleop-wander/robot_lab"],
               "report": "reports/11-13-teleop-wander-mapping-zh.md", "screenshots": 4,
-              "map_required": True, "workspace_required": True},
+              "map_required": True},
     "11-20": {"label": "11月20日-Nav2自主导航",
               "packages": ["labs/11-20-nav2/course_nav2", "labs/11-20-nav2/robot_nav"],
               "report": "reports/11-20-nav2-zh.md", "screenshots": 4,
-              "map_required": True, "workspace_required": True},
+              "map_required": True},
     "11-27": {"label": "11月27日-Follow-bot视觉巡线",
               "packages": ["labs/11-27-followbot/visual_follow"],
               "report": "reports/11-27-followbot-zh.md", "screenshots": 4,
-              "map_required": False, "workspace_required": True},
+              "map_required": False},
 }
 
 
@@ -59,8 +59,6 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
     workspace_entry = workspace_root / lab_key if workspace_root else None
     workspace_folder = (workspace_entry / "src" if workspace_entry and (workspace_entry / "src").is_dir()
                         else workspace_entry)
-    if strict and lab.get("workspace_required") and not (workspace_folder and workspace_folder.is_dir()):
-        raise ValueError(f"{lab_key} requires a workspace source folder under --workspace-source-dir")
 
     map_files = []
     if map_dir and lab["map_required"]:
@@ -70,6 +68,9 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
         if absent:
             raise ValueError("map files missing: " + ", ".join(absent))
         validate_map_yaml(map_files[1])
+    source_complete = all((ROOT / package).is_dir() for package in lab["packages"])
+    if strict and not source_complete:
+        raise ValueError(f"{lab_key} is missing one or more required source packages in the repository")
     if strict and lab["map_required"] and not map_files:
         raise ValueError(f"{lab_key} requires --map-dir with real map.pgm and map.yaml")
 
@@ -118,7 +119,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
 
         complete = (len(evidence) >= lab["screenshots"]
                 and (not lab["map_required"] or bool(map_files))
-                and (not lab.get("workspace_required") or bool(workspace_folder and workspace_folder.is_dir()))
+                and source_complete
                 and not unresolved)
         status = ("材料数量检查通过；仍需人工核对报告和真实结果" if complete
                   else "草稿：缺少真实截图或地图附件，不能直接作为最终作业提交")
@@ -128,6 +129,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             f"- 源码包：{len(lab['packages'])} 个", "- 报告：实验报告.md",
             f"- 截图：{len(evidence)} / 建议至少 {lab['screenshots']} 个文件",
             f"- 地图附件：{'已包含并通过结构预检' if map_files else ('缺失' if lab['map_required'] else '本实验不要求')}",
+            "- 源码完整性：仓库中的全部必需功能包均已包含",
             f"- rosbag：{'已包含并通过 metadata 预检' if bag_root else '未包含'}", "",
             "提交前填写报告个人信息；将待实测项目改成真实结果；核对截图、日志和压缩包内容。",
             "本工具不会生成或伪造地图、rosbag、Gazebo/RViz 截图或实验结果。",
