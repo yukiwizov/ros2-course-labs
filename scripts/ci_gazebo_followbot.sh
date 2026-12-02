@@ -29,7 +29,28 @@ stop_group() {
   wait "$pid" 2>/dev/null || true
 }
 cleanup() {
-  for pid in "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do stop_group "$pid"; done
+  # Do not wait on ROS launch parents during the EXIT trap; GitHub tears down
+  # the job container after artifact upload. Signal all owned groups and exit.
+  local pid pgid
+  for pid in "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
+    [[ -n "$pid" ]] || continue
+    pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    if [[ -n "$pgid" ]]; then
+      kill -INT -- "-$pgid" 2>/dev/null || true
+    else
+      kill -INT "$pid" 2>/dev/null || true
+    fi
+  done
+  sleep 1
+  for pid in "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
+    [[ -n "$pid" ]] || continue
+    pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    if [[ -n "$pgid" ]]; then
+      kill -KILL -- "-$pgid" 2>/dev/null || true
+    else
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+  done
 }
 trap cleanup EXIT
 
