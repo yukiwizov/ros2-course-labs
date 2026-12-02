@@ -3,6 +3,7 @@
 import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
+from rclpy.executors import ExternalShutdownException
 
 
 class TeleopFanout(Node):
@@ -37,7 +38,7 @@ def main(args=None):
     node = TeleopFanout()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         # Ensure both robot drivers receive a stop command on shutdown.

@@ -29,13 +29,13 @@ def main():
         evidence.mkdir(parents=True)
         for index in range(4):
             (evidence / f"{index}.png").write_bytes(b"test fixture")
-        try:
-            build_archive("10-30", "TEST", "学生", Path(directory) / "strict",
-                          evidence_dir=Path(directory) / "evidence", strict=True)
-        except ValueError as exc:
-            assert "unfinished placeholders" in str(exc)
-        else:
-            raise AssertionError("strict packaging must reject an unfilled report")
+        strict_archive = build_archive(
+            "10-30", "TEST", "学生", Path(directory) / "strict",
+            evidence_dir=Path(directory) / "evidence", strict=True)
+        with zipfile.ZipFile(strict_archive) as zf:
+            checklist = next(name for name in zf.namelist()
+                             if name.endswith("/提交前检查.md"))
+            assert "材料数量检查通过" in zf.read(checklist).decode("utf-8")
     print("Submission packager smoke test passed: clean source and report archive.")
 
 

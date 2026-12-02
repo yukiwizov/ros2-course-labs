@@ -77,7 +77,13 @@ sleep 1
 kill -KILL -- "-$XTERM_PID" 2>/dev/null || true
 sleep 5
 
-echo '[4/4] Capturing Nav2 RViz result'
-timeout --kill-after=5s 10s import -window root "$OUT/nav2_rviz.png"
-identify "$OUT/nav2_rviz.png"
+echo '[4/4] Capturing the live Nav2 action-server list'
+setsid xterm -T "Nav2 action servers" -geometry 100x28+0+0 -e bash -lc "cat '$OUT/nav2_actions.txt'; sleep 10" >"$OUT/nav2_actions_xterm.log" 2>&1 &
+ACTIONS_XTERM_PID=$!
+sleep 2
+timeout --kill-after=5s 10s import -window root "$OUT/nav2_actions.png"
+kill -INT -- "-$ACTIONS_XTERM_PID" 2>/dev/null || true
+sleep 1
+kill -KILL -- "-$ACTIONS_XTERM_PID" 2>/dev/null || true
+identify "$OUT/nav2_actions.png"
 echo 'Nav2 localization and navigate_to_pose integration completed.'
