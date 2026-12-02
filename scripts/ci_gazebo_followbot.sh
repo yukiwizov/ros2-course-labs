@@ -50,7 +50,7 @@ content = model.read_text(encoding='utf-8')
 marker = '<sensor name="camera" type="camera">'
 if marker not in content:
     raise SystemExit('TurtleBot3 camera sensor block not found')
-content = content.replace(marker, marker + '\n        <pose>0 0 0 0 0.60 0</pose>', 1)
+content = content.replace(marker, marker + '\n        <pose>0 0 0 0 0.25 0</pose>', 1)
 model.write_text(content, encoding='utf-8')
 PY
 test -f "$(ros2 pkg prefix gazebo_ros)/lib/libgazebo_ros_factory.so"
@@ -77,14 +77,14 @@ cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
     <static>true</static>
     <link name="link">
       <visual name="yellow_line">
-        <geometry><box><size>4.7 0.06 0.008</size></box></geometry>
+        <geometry><box><size>2.0 0.06 0.008</size></box></geometry>
         <material><ambient>1 1 0 1</ambient><diffuse>1 1 0 1</diffuse><specular>0 0 0 1</specular></material>
       </visual>
     </link>
   </model>
 </sdf>
 SDF
-timeout --kill-after=5s 20s ros2 run gazebo_ros spawn_entity.py -entity ci_yellow_stripe -file "$OUT/ci_yellow_stripe.sdf" -x 3.65 -y 6.565 -z -0.045 >"$OUT/stripe_spawn.log" 2>&1
+timeout --kill-after=5s 20s ros2 run gazebo_ros spawn_entity.py -entity ci_yellow_stripe -file "$OUT/ci_yellow_stripe.sdf" -x 3.0 -y 6.75 -z -0.045 >"$OUT/stripe_spawn.log" 2>&1
 for attempt in $(seq 1 45); do
   if ros2 topic type /camera/image_raw 2>/dev/null | grep -qx 'sensor_msgs/msg/Image'; then break; fi
   sleep 1

@@ -84,6 +84,26 @@ def wait_for_service(env, service_name):
     raise RuntimeError(f"Service {service_name} did not become available")
 
 
+def wait_for_publisher_endpoint(probe, topic, namespace, node_name, timeout=12.0):
+    """Wait for the ROS graph to expose the expected publisher endpoint."""
+    deadline = time.monotonic() + timeout
+    last_endpoints = []
+    while time.monotonic() < deadline:
+        last_endpoints = probe.get_publishers_info_by_topic(topic)
+        if any(endpoint.node_name == node_name
+               and endpoint.node_namespace.rstrip("/") == namespace.rstrip("/")
+               for endpoint in last_endpoints):
+            return
+        time.sleep(0.1)
+    observed = [
+        (endpoint.node_namespace, endpoint.node_name)
+        for endpoint in last_endpoints
+    ]
+    raise AssertionError(
+        f"No publisher {namespace}/{node_name} appeared on {topic}; "
+        f"observed endpoints: {observed}")
+
+
 def test_robot_core_cross_namespace(executor, env):
     with tempfile.TemporaryFile(mode="w+") as launch_log:
         launch = subprocess.Popen(
@@ -122,13 +142,10 @@ def test_robot_core_cross_namespace(executor, env):
                 ["ros2", "run", "robot_core", "teleop", "--ros-args",
                  "-r", "__ns:=/robot_1",
                  "-r", "/robot_1/cmd_vel:=/robot_2/cmd_vel"], env)
-            node_info = subprocess.run(
-                ["ros2", "node", "info", "/robot_1/teleop"],
-                capture_output=True, text=True, env=env, timeout=6, check=True)
-            if "/robot_2/cmd_vel" not in node_info.stdout:
-                raise AssertionError(
-                    "teleop publisher was not remapped to /robot_2/cmd_vel:\\n"
-                    + node_info.stdout)
+            # Use the rclpy graph API rather than the ros2 CLI daemon: the
+            # CLI's cached discovery graph can lag behind a newly started PTY.
+            wait_for_publisher_endpoint(
+                probe2, "/robot_2/cmd_vel", "/robot_1", "teleop")
 
             for _ in range(4):
                 os.write(master_fd, b"w")

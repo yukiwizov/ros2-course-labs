@@ -118,7 +118,10 @@ def main(args=None):
         navigator.cancelTask()
     finally:
         navigator.destroyNode()
-        rclpy.shutdown()
+        # BasicNavigator may shut down the global context when it is destroyed;
+        # avoid a second shutdown after SIGINT/timeout has already closed it.
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':
