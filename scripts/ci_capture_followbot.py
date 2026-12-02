@@ -68,6 +68,13 @@ class EvidenceCapture(Node):
                 f'camera_frames={self.frames}\\nmask_pixels=0\\ncmd_vel_messages={len(self.commands)}\\n',
                 encoding='utf-8')
             raise RuntimeError('yellow track was not detected in the Gazebo camera mask')
+        mask_fraction = mask_pixels / float(self.mask.shape[0] * self.mask.shape[1])
+        if mask_fraction > 0.35:
+            (self.output_dir / 'followbot_metrics.txt').write_text(
+                f'camera_frames={self.frames}\\nmask_pixels={mask_pixels}\\n'
+                f'mask_fraction={mask_fraction:.3f}\\ncmd_vel_messages={len(self.commands)}\\n',
+                encoding='utf-8')
+            raise RuntimeError(f'yellow mask covers too much of the image ROI ({mask_fraction:.1%}); expected a visible line, not a full yellow field')
         moving = [command for command in self.commands if abs(command[0]) > 1e-4]
         if not moving:
             raise RuntimeError('Follow-bot never published a forward tracking command')

@@ -17,6 +17,10 @@ for attempt in $(seq 1 45); do
 done
 timeout --kill-after=5s 15s ros2 topic echo /robot_1/reading std_msgs/msg/String --once >/dev/null
 timeout --kill-after=5s 15s ros2 topic echo /robot_2/reading std_msgs/msg/String --once >/dev/null
+ros2 node list >"$OUT/ros_nodes.txt"
+ros2 topic list -t >"$OUT/ros_topics.txt"
+ros2 topic info /robot_1/cmd_vel --verbose >"$OUT/robot_1_cmd_vel_info.txt"
+ros2 topic info /robot_2/cmd_vel --verbose >"$OUT/robot_2_cmd_vel_info.txt"
 setsid ros2 run robot_core teleop_fanout >"$OUT/teleop_fanout.log" 2>&1 &
 FANOUT_PID=$!
 sleep 3
