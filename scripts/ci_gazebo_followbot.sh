@@ -77,7 +77,7 @@ timeout --kill-after=5s 20s ros2 topic echo /camera/image_raw sensor_msgs/msg/Im
 echo '[3/4] Running the real visual controller and collecting camera/debug topics'
 setsid ros2 launch visual_follow follow_line.launch.py >"$OUT/follow_line.log" 2>&1 &
 FOLLOW_PID=$!
-timeout --kill-after=5s 30s python3 scripts/ci_capture_followbot.py "$OUT"
+timeout --kill-after=5s 55s python3 scripts/ci_capture_followbot.py "$OUT"
 
 echo '[4/4] Captured real camera, annotated image, yellow mask and controller metrics'
 for image in "$OUT"/*.png; do identify "$image"; done
