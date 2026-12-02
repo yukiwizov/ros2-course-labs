@@ -27,8 +27,8 @@ class SquareDriver(Node):
         if self.publisher.get_subscription_count() == 0:
             raise RuntimeError('Gazebo has no /cmd_vel subscriber')
         for _ in range(4):
-            self.command(0.12, 0.0, 3.0)
-            self.command(0.0, 0.5, 3.0)
+            self.command(0.14, 0.0, 5.0)
+            self.command(0.0, 0.5, 3.14)
         self.command(0.0, 0.0, 1.0)
 
 
