@@ -80,13 +80,15 @@ SLAM_PID=$!
 setsid rviz2 -d labs/11-13-teleop-wander/rviz_mapping.rviz --ros-args -p use_sim_time:=true >"$OUT/rviz.log" 2>&1 &
 RVIZ_PID=$!
 sleep 8
-ros2 bag play --clock=20 "$OUT/scan_demo" >"$OUT/rosbag_play.log" 2>&1
-timeout 30 ros2 topic echo /map --once >/dev/null
-ros2 run nav2_map_server map_saver_cli -f "$OUT/map"
+timeout 180 ros2 bag play --clock=20 "$OUT/scan_demo" >"$OUT/rosbag_play.log" 2>&1
+echo '[4/5] Bag replay completed; waiting for the latched SLAM map'
+timeout 60 ros2 topic echo /map --once --qos-durability transient_local >/dev/null
+echo '[4/5] Map topic received; saving PGM/YAML'
+timeout 60 ros2 run nav2_map_server map_saver_cli -f "$OUT/map"
 python3 scripts/validate_nav_map.py "$OUT/map.yaml"
 
 echo '[5/5] Capturing a real RViz map view'
 sleep 8
-import -window root "$OUT/rviz_map.png"
-identify "$OUT/rviz_map.png"
+timeout 30 import -window root "$OUT/rviz_map.png"
+timeout 15 identify "$OUT/rviz_map.png"
 echo 'Gazebo mapping integration completed; artifacts are in /tmp/course_evidence.'
