@@ -251,26 +251,6 @@ RSP_PID=$!
 sleep 2
 setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 1.0 -y 6.63 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1 &
 SPAWN_PID=$!
-cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
-<sdf version="1.6">
-  <model name="ci_yellow_stripe">
-    <static>true</static>
-    <link name="link">
-      <visual name="yellow_line">
-        <geometry><box><size>2.5 0.06 0.01</size></box></geometry>
-        <material>
-          <ambient>1 1 0 1</ambient>
-          <diffuse>1 1 0 1</diffuse>
-          <specular>0 0 0 1</specular>
-        </material>
-      </visual>
-    </link>
-  </model>
-</sdf>
-SDF
-timeout --kill-after=5s 20s ros2 run gazebo_ros spawn_entity.py \
-  -entity ci_yellow_stripe -file "$OUT/ci_yellow_stripe.sdf" \
-  -x 1.5 -y 6.53 -z -0.045 >"$OUT/stripe_spawn.log" 2>&1
 for attempt in $(seq 1 45); do
   if ros2 topic list 2>/dev/null | grep -qx '/camera/image_raw'; then break; fi
   sleep 1
