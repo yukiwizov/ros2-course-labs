@@ -9,6 +9,7 @@ import numpy as np
 import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
@@ -25,10 +26,12 @@ class EvidenceCapture(Node):
         self.mask = None
         self.frames = 0
         self.commands = []
+        self.odom_samples = []
         self.create_subscription(Image, '/camera/image_raw', self.raw_cb, qos_profile_sensor_data)
         self.create_subscription(Image, '/followbot/debug/original', self.annotated_cb, qos_profile_sensor_data)
         self.create_subscription(Image, '/followbot/debug/mask', self.mask_cb, qos_profile_sensor_data)
         self.create_subscription(Twist, '/cmd_vel', self.cmd_cb, 10)
+        self.create_subscription(Odometry, '/odom', self.odom_cb, 10)
 
     def raw_cb(self, msg):
         try:
@@ -51,6 +54,10 @@ class EvidenceCapture(Node):
 
     def cmd_cb(self, msg):
         self.commands.append((float(msg.linear.x), float(msg.angular.z)))
+
+    def odom_cb(self, msg):
+        position = msg.pose.pose.position
+        self.odom_samples.append((time.monotonic(), float(position.x), float(position.y)))
 
     def save(self):
         if self.raw is None or self.annotated is None or self.mask is None:
@@ -84,7 +91,17 @@ class EvidenceCapture(Node):
         angular = [command for command in self.commands if abs(command[1]) > 1e-3]
         if not angular:
             raise RuntimeError(
-                'Follow-bot detected a line but never steered; move the stripe off the image center')
+                'Follow-bot detected a line but never steered; the course image may be centered or static')
+        if len(self.odom_samples) < 10:
+            raise RuntimeError(
+                f'not enough odometry samples to verify motion: {len(self.odom_samples)}')
+        path_length = sum(
+            float(np.hypot(x2 - x1, y2 - y1))
+            for (_, x1, y1), (_, x2, y2)
+            in zip(self.odom_samples, self.odom_samples[1:]))
+        if path_length < 0.20:
+            raise RuntimeError(
+                f'robot did not travel far enough while following the course: {path_length:.3f} m')
         full_mask = np.zeros(self.raw.shape[:2], dtype=np.uint8)
         mask_resized = cv2.resize(self.mask, (self.raw.shape[1], self.mask.shape[0]))
         full_mask[-mask_resized.shape[0]:, :] = mask_resized
@@ -105,7 +122,7 @@ def main():
         raise SystemExit('usage: ci_capture_followbot.py OUTPUT_DIR')
     rclpy.init()
     node = EvidenceCapture(sys.argv[1])
-    deadline = time.monotonic() + 15.0
+    deadline = time.monotonic() + 45.0
     try:
         while rclpy.ok() and time.monotonic() < deadline:
             rclpy.spin_once(node, timeout_sec=0.05)

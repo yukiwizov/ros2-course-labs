@@ -66,25 +66,8 @@ if ! ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then
   exit 1
 fi
 
-echo '[2/4] Spawning TurtleBot3 and a real yellow floor stripe in its camera view'
-setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
-RSP_PID=$!
-sleep 2
-timeout --kill-after=5s 20s ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 1.0 -y 6.63 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1
-cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
-<sdf version="1.6">
-  <model name="ci_yellow_stripe">
-    <static>true</static>
-    <link name="link">
-      <visual name="yellow_line">
-        <geometry><box><size>2.0 0.06 0.008</size></box></geometry>
-        <material><ambient>1 1 0 1</ambient><diffuse>1 1 0 1</diffuse><specular>0 0 0 1</specular></material>
-      </visual>
-    </link>
-  </model>
-</sdf>
-SDF
-timeout --kill-after=5s 20s ros2 run gazebo_ros spawn_entity.py -entity ci_yellow_stripe -file "$OUT/ci_yellow_stripe.sdf" -x 3.0 -y 6.75 -z -0.045 >"$OUT/stripe_spawn.log" 2>&1
+echo '[2/4] Spawning TurtleBot3 on the supplied closed-loop yellow course'
+setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 0.0 -y 0.0 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1
 for attempt in $(seq 1 45); do
   if ros2 topic type /camera/image_raw 2>/dev/null | grep -qx 'sensor_msgs/msg/Image'; then break; fi
   sleep 1

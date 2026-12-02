@@ -77,10 +77,10 @@ def main():
         draw = ImageDraw.Draw(map_image)
         resolution = float(map_data['resolution'])
         origin_x, origin_y = map_data['origin'][:2]
-        height = map_image.height
+        grid_height = map_image.height // scale
         def pixel(point):
             return (scale * round((point[0] - origin_x) / resolution),
-                    scale * (height - 1 - round((point[1] - origin_y) / resolution)))
+                    scale * (grid_height - 1 - round((point[1] - origin_y) / resolution)))
         if len(plan_points) > 1:
             draw.line([pixel(point) for point in plan_points], fill=(255, 40, 40), width=scale * 2)
         def marker_box(point, radius=3 * scale):
