@@ -21,17 +21,23 @@ XVFB_PID= GZ_PID= RSP_PID= SPAWN_PID= FOLLOW_PID= DISTURB_PID=
 cleanup() {
   local pid pgid shell_pgid
   shell_pgid="$(ps -o pgid= -p "$BASHPID" 2>/dev/null | tr -d ' ' || true)"
-  for pid in "$DISTURB_PID" "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
+  # Stop ROS/Gazebo processes first; keep Xvfb alive until Gazebo has exited.
+  for pid in "$DISTURB_PID" "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then kill -INT -- "-$pgid" 2>/dev/null || true; else kill -INT "$pid" 2>/dev/null || true; fi
   done
-  sleep 1
-  for pid in "$DISTURB_PID" "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
+  sleep 2
+  for pid in "$DISTURB_PID" "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then kill -KILL -- "-$pgid" 2>/dev/null || true; else kill -KILL "$pid" 2>/dev/null || true; fi
   done
+  if [[ -n "$XVFB_PID" ]]; then
+    kill -INT "$XVFB_PID" 2>/dev/null || true
+    sleep 1
+    kill -KILL "$XVFB_PID" 2>/dev/null || true
+  fi
 }
 trap cleanup EXIT
 
@@ -55,7 +61,20 @@ model.write_text(content, encoding='utf-8')
 PY
 test -f "$(ros2 pkg prefix gazebo_ros)/lib/libgazebo_ros_factory.so"
 test -f "$(ros2 pkg prefix gazebo_ros)/lib/libgazebo_ros_state.so"
-setsid gzserver --verbose -s libgazebo_ros_init.so -s libgazebo_ros_factory.so -s libgazebo_ros_force_system.so -s libgazebo_ros_state.so "$COURSE/worlds/course_ros2.world" >"$OUT/gzserver.log" 2>&1 &
+python3 - "$COURSE/worlds/course_ros2.world" <<'PY'
+from pathlib import Path
+import sys
+world = Path(sys.argv[1])
+content = world.read_text(encoding='utf-8')
+marker = '<world name="default">'
+plugin = '<plugin name="gazebo_ros_state" filename="libgazebo_ros_state.so"/>'
+if marker not in content:
+    raise SystemExit('course world has no default world element')
+if plugin not in content:
+    content = content.replace(marker, marker + '\n    ' + plugin, 1)
+world.write_text(content, encoding='utf-8')
+PY
+setsid gzserver --verbose -s libgazebo_ros_init.so -s libgazebo_ros_factory.so -s libgazebo_ros_force_system.so "$COURSE/worlds/course_ros2.world" >"$OUT/gzserver.log" 2>&1 &
 GZ_PID=$!
 for attempt in $(seq 1 40); do
   if ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then break; fi
