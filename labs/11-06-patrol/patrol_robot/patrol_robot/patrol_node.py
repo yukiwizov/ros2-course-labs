@@ -2,13 +2,14 @@
 """Waypoint patrol action server with keyboard-teleop mode switching."""
 
 import math
+import signal
 import threading
 import time
 
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
-from rclpy.executors import MultiThreadedExecutor
+from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
 
 from geometry_msgs.msg import PoseStamped, Twist
@@ -273,14 +274,27 @@ def main(args=None):
     node = PatrolNode()
     executor = MultiThreadedExecutor(num_threads=3)
     executor.add_node(node)
+
+    def stop_before_shutdown(_signum, _frame):
+        # Publish zero velocity while the ROS context is still valid. rclpy's
+        # default SIGINT handler shuts the context down before finally runs.
+        if rclpy.ok():
+            node.publish_stop()
+            rclpy.shutdown()
+
+    signal.signal(signal.SIGINT, stop_before_shutdown)
+    signal.signal(signal.SIGTERM, stop_before_shutdown)
     try:
         executor.spin()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        node.publish_stop()
+        if rclpy.ok():
+            node.publish_stop()
+        executor.remove_node(node)
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':
