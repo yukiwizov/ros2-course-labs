@@ -4,6 +4,15 @@ on:
     workflows: [Gazebo mapping integration]
     types: [completed]
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/nav2-gazebo-integration.yml'
+      - 'scripts/ci_gazebo_nav2.sh'
+      - 'labs/11-20-nav2/**'
+permissions:
+  contents: read
+  actions: read
 jobs:
   nav2-gazebo:
     if: github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'
