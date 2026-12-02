@@ -8,7 +8,11 @@ on:
       - 'scripts/ci_gazebo_mapping.sh'
       - 'scripts/validate_rosbag.py'
       - 'scripts/validate_nav_map.py'
+      - 'scripts/ci_nav2_goal.py'
+      - 'scripts/ci_gazebo_nav2.sh'
+      - '.github/workflows/nav2-gazebo-integration.yml'
       - 'labs/11-13-teleop-wander/**'
+      - 'labs/11-20-nav2/**'
   workflow_dispatch:
   pull_request:
     branches: [main]
