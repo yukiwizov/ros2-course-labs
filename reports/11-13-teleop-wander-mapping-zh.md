@@ -103,15 +103,15 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | rosbag metadata 话题/类型/消息数/数据文件预检 | GitHub Actions：通过（合成 metadata 正反例） |
 | PGM 文件头、尺寸与像素数据长度预检 | GitHub Actions：通过（P2/P5、16-bit 与截断文件测试） |
 | `/tf_static` transient-local 录包 QoS 配置 | GitHub Actions：配置结构检查通过 |
-| Gazebo 中键盘驾驶（课程 key_publisher + keys_to_twist） | GitHub Actions：真实 PTY 键盘节点连接 Gazebo `/cmd_vel`；W/A/D/X/S 均验证方向或停车，47 条 Twist 消息 |
-| Gazebo 中 Wanderbot 节点实际避障 | GitHub Actions：订阅真实 Gazebo `/scan`（84 条扫描），发布 143 条前进与 26 条旋转命令 |
-| Gazebo 中真实模拟传感器 rosbag 录制 | Gazebo Classic：7,064 条消息，时长 73.4 s；/scan 366、/odom 2,161、/tf 3,586、/tf_static 1、/cmd_vel 950；bag metadata 预检通过 |
+| Gazebo 中键盘驾驶（课程 key_publisher + keys_to_twist） | GitHub Actions：真实 PTY 键盘节点连接 Gazebo `/cmd_vel`；W/A/D/X/S 均验证方向或停车，46 条 Twist 消息 |
+| Gazebo 中 Wanderbot 节点实际避障 | GitHub Actions：订阅真实 Gazebo `/scan`（77 条扫描），发布 122 条前进与 21 条旋转命令 |
+| Gazebo 中真实模拟传感器 rosbag 录制 | Gazebo Classic：7,010 条消息，时长 73.1 s；/scan 366、/odom 2,153、/tf 3,570、/tf_static 1、/cmd_vel 920；bag metadata 预检通过 |
 | SLAM Toolbox bag 回放建图 | Gazebo bag 回放成功生成 `/map`；Nav2 map_saver_cli 保存地图，RViz Map + LaserScan 显示正常 |
-| map.pgm / map.yaml 保存及 PGM 结构预检 | 已保存并通过 validate_nav_map.py：89×102 px，0.05 m/cell，origin=(-2.95,-2.56,0)；PGM P5 / 255 |
+| map.pgm / map.yaml 保存及 PGM 结构预检 | 已保存并通过 validate_nav_map.py：89×102 px，0.05 m/cell，origin=(-2.95,-2.57,0)；PGM P5 / 255 |
 
 **已取得的真实仿真证据：** `rviz_map.png`（RViz Map + LaserScan 截图）、`map.pgm`、`map.yaml`、`scan_demo/`（SQLite rosbag，约 4.2 MiB）及 `rosbag_info.txt`，均已随 GitHub Actions 仿真产物保存。地图为局部覆盖结果（85×102 px），不是完整房间地图。
 
-**行为与建图证据：** 自动化流程分别运行课程 `key_publisher` + `keys_to_twist`（PTY 按键）和真实 `wander` 节点（Gazebo LaserScan），再使用独立方形轨迹驱动完成建图 rosbag。前两项的 `/cmd_vel` 证据与建图 bag 分开记录；建图轨迹本身不冒充键盘或 Wanderbot 驱动。完整截图和日志见 [Gazebo mapping workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46854474096)。
+**行为与建图证据：** 自动化流程分别运行课程 `key_publisher` + `keys_to_twist`（PTY 按键）和真实 `wander` 节点（Gazebo LaserScan），再使用独立方形轨迹驱动完成建图 rosbag。前两项的 `/cmd_vel` 证据与建图 bag 分开记录；建图轨迹本身不冒充键盘或 Wanderbot 驱动。完整截图和日志见 [Gazebo mapping workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46863804231)。
 
 ## 五、思考题
 
