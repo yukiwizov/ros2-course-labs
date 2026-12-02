@@ -52,6 +52,12 @@ def main():
             raise AssertionError("Patrol should advance to the next waypoint")
         if navigator.next_waypoint_index(1, 2) != 0:
             raise AssertionError("Patrol should wrap from the last waypoint to the first")
+        if NavGoals.cycle_limit_reached(5, 2, 3):
+            raise AssertionError("Cycle limit must not trigger before all waypoint arrivals")
+        if not NavGoals.cycle_limit_reached(6, 2, 3):
+            raise AssertionError("Three complete two-waypoint cycles should trigger the limit")
+        if NavGoals.cycle_limit_reached(100, 2, 0):
+            raise AssertionError("A zero cycle limit should preserve unlimited patrol mode")
 
         navigator.feedback_cb(None)
         navigator.result_cb(TaskResult.SUCCEEDED)
