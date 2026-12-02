@@ -34,11 +34,12 @@ stop_group() {
 cleanup() {
   # Evidence has been flushed; terminate remaining GUI/SLAM groups without
   # waiting on launch parents, which can otherwise stall the CI container.
-  local pid pgid
+  local pid pgid shell_pgid
+  shell_pgid="$(ps -o pgid= -p "$" 2>/dev/null | tr -d ' ' || true)"
   for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
-    if [[ -n "$pgid" ]]; then
+    if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then
       kill -INT -- "-$pgid" 2>/dev/null || true
     else
       kill -INT "$pid" 2>/dev/null || true
@@ -48,7 +49,7 @@ cleanup() {
   for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
-    if [[ -n "$pgid" ]]; then
+    if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then
       kill -KILL -- "-$pgid" 2>/dev/null || true
     else
       kill -KILL "$pid" 2>/dev/null || true
