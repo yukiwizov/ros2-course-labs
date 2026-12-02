@@ -45,15 +45,15 @@
 | 检查项 | 实际结果 |
 |---|---|
 | 合成图像双向转向、原图/mask 调试话题、丢线停车与相机超时保护 | GitHub Actions：通过 |
-| Gazebo 相机输入与真实闭环跟踪 | GitHub Actions Gazebo Classic：45 s 仿真，1,295 帧，里程计累计路径 5.381 m |
-| 黄色区域分割正确 | 真实课程赛道相机帧通过 HSV mask；mask 占裁剪 ROI 约 62.09%，原图、掩膜和标注图均已保存 |
-| 质心位置与轨迹一致 | P 控制器连续输出 1,286 条 `/cmd_vel`，其中 1,214 条包含转向命令 |
-| 机器人闭环跟踪 | Gazebo 里程计记录 1,316 个样本，累计路径长度 5.381 m |
-| Move / Rotate 扰动后恢复 | Gazebo `SetEntityState` 施加横向 0.18 m、航向 0.15 rad 扰动；随后 10 s 内仍有 286 帧有效 mask、292 条前进与 291 条转向命令，移动 1.334 m，PASS |
+| Gazebo 相机输入与真实闭环跟踪 | GitHub Actions Gazebo Classic：45 s 仿真，938 帧，里程计累计路径 5.161 m |
+| 黄色区域分割正确 | 真实课程赛道相机帧通过 HSV mask；mask 占裁剪 ROI 约 63.88%，原图、掩膜和标注图均已保存 |
+| 质心位置与轨迹一致 | P 控制器连续输出 855 条 `/cmd_vel`，其中 784 条包含转向命令 |
+| 机器人闭环跟踪 | Gazebo 里程计记录 1,323 个样本，累计路径长度 5.161 m |
+| Move / Rotate 扰动后恢复 | Gazebo `SetEntityState` 施加横向 0.18 m、航向 0.15 rad 扰动；随后 10 s 内 186/186 帧 mask 均有效，191 条前进与 191 条转向命令，移动 1.322 m，PASS |
 | 轨迹丢失后停车 | 合成图像测试验证 mask 丢失时发布零速度；真实遮挡场景仍建议课程环境复核 |
 | 节点退出后停车 | 节点退出路径发布零速度；静态检查与 smoke tests 通过 |
 
-**Gazebo 运行证据：** [Follow-bot Gazebo integration](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46866558022)，artifact 包含原始相机、标注图、黄色 mask、mask overlay、里程计轨迹 PNG/CSV、`followbot_metrics.txt` 和 `followbot_disturbance.txt`。  
+**Gazebo 运行证据：** [Follow-bot Gazebo integration](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46901596335)，artifact 包含原始相机、标注图、黄色 mask、mask overlay、里程计轨迹 PNG/CSV、`followbot_metrics.txt` 和 `followbot_disturbance.txt`。  
 
 **截图 1：** 原始相机图像（`01-camera-raw.png`）。  
 **截图 2：** 黄色二值掩膜及轨迹中心（`02-followbot-annotated.png`、`03-yellow-mask.png`）。  
