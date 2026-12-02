@@ -15,7 +15,7 @@ colcon build --base-paths labs/11-13-teleop-wander/robot_lab --build-base /tmp/w
 source /tmp/wander_install/setup.bash
 export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
 WORLD="$MODEL_SHARE/worlds/turtlebot3_world.world"
-GZ_PID= RSP_PID= SPAWN_PID= BAG_PID= WANDER_PID= SLAM_PID= XVFB_PID= RVIZ_PID=
+GZ_PID= RSP_PID= SPAWN_PID= BAG_PID= WANDER_PID= KEYS_PID= SLAM_PID= XVFB_PID= RVIZ_PID=
 
 # Launch long-running ROS processes in their own process groups. Sending a
 # signal only to "ros2 launch" can leave its Gazebo child alive indefinitely.
@@ -39,7 +39,7 @@ cleanup() {
   # waiting on launch parents, which can otherwise stall the CI container.
   local pid pgid shell_pgid
   shell_pgid="$(ps -o pgid= -p "$BASHPID" 2>/dev/null | tr -d ' ' || true)"
-  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID"; do
+  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID" "$KEYS_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then
@@ -93,6 +93,11 @@ WANDER_PID=$!
 timeout --kill-after=5s 25s python3 scripts/ci_capture_wander.py "$OUT" 18
 stop_group "$WANDER_PID"
 WANDER_PID=
+setsid ros2 run robot_lab keys_to_twist --ros-args -p use_sim_time:=true >"$OUT/keys_to_twist.log" 2>&1 &
+KEYS_PID=$!
+timeout --kill-after=5s 35s python3 scripts/ci_test_wander_teleop.py "$OUT"
+stop_group "$KEYS_PID"
+KEYS_PID=
 python3 scripts/ci_drive_square.py
 sleep 3
 stop_group "$BAG_PID"
