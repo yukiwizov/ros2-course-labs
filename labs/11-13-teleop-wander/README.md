@@ -123,3 +123,5 @@ rosbag 检查器会核对 `/scan`、`/tf`、`/tf_static`、`/odom` 的类型、�
 The repository's **Gazebo mapping integration** workflow builds and runs the actual `robot_lab` nodes in a headless TurtleBot3 Waffle simulation. It records a real `/scan /tf /tf_static /odom /cmd_vel` rosbag, runs Wanderbot and the PTY keyboard publisher plus Twist converter, replays the bag through SLAM Toolbox, saves and validates `map.pgm/map.yaml`, and captures RViz and terminal evidence.
 
 The uploaded workflow artifact contains `wander_metrics.txt`, `keyboard_teleop_metrics.txt`, the corresponding command CSVs and screenshots (`wander_cmd_vel.png`, `wander_rotate.png`, `keyboard_forward.png`, `keyboard_rotate_left.png`, `keyboard_rotate_right.png`), `rosbag_info.png`, `rviz_map.png`, the saved map and the rosbag directory. The scripted square path is only used to add mapping coverage; it is not a substitute for the keyboard or Wanderbot tests.
+
+The successful mapping workflow artifact is also consumed by the separate Nav2 Gazebo integration workflow, which validates map loading, AMCL initialization and a navigation goal using this exact generated map.
