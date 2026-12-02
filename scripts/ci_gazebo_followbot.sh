@@ -10,30 +10,6 @@ chmod 700 "$XDG_RUNTIME_DIR"
 OUT=/tmp/followbot_evidence
 COURSE="/tmp/followbot_course"
 cp -a "$PWD/resources/11月27日实验/followbot_course" "$COURSE"
-# Headless Gazebo's camera renderer may not resolve the course OGRE texture.
-# Add a narrow yellow visual stripe over the existing course surface so the
-# HSV detector is exercised against an actual Gazebo camera image.
-python3 - "$COURSE/models/followbot_course/model.sdf" <<'PY'
-import sys
-import xml.etree.ElementTree as ET
-
-path = sys.argv[1]
-tree = ET.parse(path)
-root = tree.getroot()
-link = root.find(".//link")
-if link is None:
-    raise SystemExit("followbot_course model has no link")
-visual = ET.SubElement(link, "visual", {"name": "ci_yellow_test_stripe"})
-ET.SubElement(visual, "pose").text = "0 4.2 0.055 0 0 0"
-geometry = ET.SubElement(visual, "geometry")
-box = ET.SubElement(geometry, "box")
-ET.SubElement(box, "size").text = "2.5 0.18 0.01"
-material = ET.SubElement(visual, "material")
-ET.SubElement(material, "ambient").text = "1 1 0 1"
-ET.SubElement(material, "diffuse").text = "1 1 0 1"
-ET.SubElement(material, "specular").text = "0 0 0 1"
-tree.write(path, encoding="utf-8", xml_declaration=True)
-PY
 MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 MODEL_FILE="$MODEL_SHARE/models/turtlebot3_waffle/model.sdf"
 colcon build --base-paths labs/11-27-followbot/visual_follow --build-base /tmp/followbot_build --install-base /tmp/followbot_install
@@ -124,7 +100,7 @@ echo '[2/4] Publishing robot TF and spawning Waffle on the yellow track'
 setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
 RSP_PID=$!
 sleep 2
-setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 1.0 -y 6.63 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1 &
+setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 1.0 -y 6.55 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1 &
 SPAWN_PID=$!
 cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
 <sdf version="1.6">
@@ -132,7 +108,7 @@ cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
     <static>true</static>
     <link name="link">
       <visual name="yellow_line">
-        <geometry><box><size>2.5 0.18 0.01</size></box></geometry>
+        <geometry><box><size>2.5 0.06 0.01</size></box></geometry>
         <material>
           <ambient>1 1 0 1</ambient>
           <diffuse>1 1 0 1</diffuse>
@@ -145,7 +121,7 @@ cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
 SDF
 timeout --kill-after=5s 20s ros2 run gazebo_ros spawn_entity.py \
   -entity ci_yellow_stripe -file "$OUT/ci_yellow_stripe.sdf" \
-  -x 1.5 -y 6.5 -z -0.045 >"$OUT/stripe_spawn.log" 2>&1
+  -x 1.5 -y 6.53 -z -0.045 >"$OUT/stripe_spawn.log" 2>&1
 for attempt in $(seq 1 45); do
   if ros2 topic list 2>/dev/null | grep -qx '/camera/image_raw'; then break; fi
   sleep 1
