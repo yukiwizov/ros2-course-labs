@@ -59,8 +59,24 @@ setsid Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
 XVFB_PID=$!
 export DISPLAY=:99
 sleep 2
-# Reduce camera resolution for deterministic CI while keeping the same camera model/FOV.
+# Reduce camera resolution for deterministic CI and tilt the front camera down
+# so the ground-level yellow course is visible in its lower image ROI.
 sed -i 's/<width>1920<\//<width>640<\//; s/<height>1080<\//<height>360<\//' "$MODEL_FILE"
+python3 - "$MODEL_FILE" <<'PY'
+from pathlib import Path
+import sys
+model = Path(sys.argv[1])
+content = model.read_text(encoding="utf-8")
+marker = '<sensor name="camera" type="camera">'
+if marker not in content:
+    raise SystemExit("TurtleBot3 camera sensor block not found")
+content = content.replace(
+    marker,
+    marker + '\n        <pose>0 0 0 0 0.50 0</pose>',
+    1,
+)
+model.write_text(content, encoding="utf-8")
+PY
 setsid ros2 launch gazebo_ros gzserver.launch.py world:="$COURSE/worlds/course_ros2.world" factory:=true init:=true >"$OUT/gzserver.log" 2>&1 &
 GZ_PID=$!
 for attempt in $(seq 1 30); do
