@@ -58,14 +58,19 @@ class EvidenceCapture(Node):
         if self.frames < 5:
             raise RuntimeError(f'camera frame rate too low: only {self.frames} frames captured')
         mask_pixels = int(np.count_nonzero(self.mask))
+        # Persist raw/debug frames before assertions so failed detections remain
+        # inspectable from the uploaded CI artifact.
+        cv2.imwrite(str(self.output_dir / '01-camera-raw.png'), self.raw)
+        cv2.imwrite(str(self.output_dir / '02-followbot-annotated.png'), self.annotated)
+        cv2.imwrite(str(self.output_dir / '03-yellow-mask.png'), self.mask)
         if mask_pixels == 0:
+            (self.output_dir / 'followbot_metrics.txt').write_text(
+                f'camera_frames={self.frames}\\nmask_pixels=0\\ncmd_vel_messages={len(self.commands)}\\n',
+                encoding='utf-8')
             raise RuntimeError('yellow track was not detected in the Gazebo camera mask')
         moving = [command for command in self.commands if abs(command[0]) > 1e-4]
         if not moving:
             raise RuntimeError('Follow-bot never published a forward tracking command')
-        cv2.imwrite(str(self.output_dir / '01-camera-raw.png'), self.raw)
-        cv2.imwrite(str(self.output_dir / '02-followbot-annotated.png'), self.annotated)
-        cv2.imwrite(str(self.output_dir / '03-yellow-mask.png'), self.mask)
         full_mask = np.zeros(self.raw.shape[:2], dtype=np.uint8)
         mask_resized = cv2.resize(self.mask, (self.raw.shape[1], self.mask.shape[0]))
         full_mask[-mask_resized.shape[0]:, :] = mask_resized
