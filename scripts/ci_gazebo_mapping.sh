@@ -38,7 +38,7 @@ cleanup() {
   # Evidence has been flushed; terminate remaining GUI/SLAM groups without
   # waiting on launch parents, which can otherwise stall the CI container.
   local pid pgid shell_pgid
-  shell_pgid="$(ps -o pgid= -p "$" 2>/dev/null | tr -d ' ' || true)"
+  shell_pgid="$(ps -o pgid= -p "$BASHPID" 2>/dev/null | tr -d ' ' || true)"
   for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
