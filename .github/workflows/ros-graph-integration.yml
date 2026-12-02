@@ -1,0 +1,49 @@
+name: Dual-robot ROS graph integration
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ros-graph-integration.yml'
+      - 'scripts/ci_ros_graph.sh'
+      - 'scripts/ci_ros_graph_evidence.py'
+      - 'labs/10-30-ros-graph/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/ros-graph-integration.yml'
+      - 'scripts/ci_ros_graph.sh'
+      - 'scripts/ci_ros_graph_evidence.py'
+      - 'labs/10-30-ros-graph/**'
+permissions:
+  contents: read
+concurrency:
+  group: ros-graph-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dual-robot-graph:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    container:
+      image: ros:humble-ros-base-jammy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ROS build and screenshot utilities
+        run: |
+          apt-get update
+          apt-get install -y python3-colcon-common-extensions xvfb xterm imagemagick
+      - name: Build the dual-robot graph packages
+        run: |
+          colcon build --base-paths labs/10-30-ros-graph/robot_core labs/10-30-ros-graph/robot_monitor labs/10-30-ros-graph/robot_bringup --build-base /tmp/graph_build --install-base /tmp/graph_install
+      - name: Run dual-robot namespaces, sensor topics and PTY teleop fanout
+        run: bash scripts/ci_ros_graph.sh
+      - name: Upload ROS graph and teleop evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-10-30-dual-robot-graph-evidence
+          path: /tmp/graph_evidence/
+          if-no-files-found: warn
+          retention-days: 14
