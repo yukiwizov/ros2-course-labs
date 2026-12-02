@@ -43,10 +43,10 @@ def main():
             (float(p.pose.position.x), float(p.pose.position.y)) for p in msg.poses
         ]), 10)
     try:
-        navigator.setInitialPose(make_pose(navigator, -0.2, 0.0, 0.0, stamp_now=False))
+        navigator.setInitialPose(make_pose(navigator, 0.0, 0.0, 0.0, stamp_now=False))
         navigator.waitUntilNav2Active()
         time.sleep(3.0)
-        goal = make_pose(navigator, 0.6, 0.2, 0.0)
+        goal = make_pose(navigator, -0.5, 0.19, 0.0)
         navigator.goToPose(goal)
         deadline = time.monotonic() + 180.0
         while rclpy.ok() and not navigator.isTaskComplete():
@@ -79,8 +79,8 @@ def main():
                     height - 1 - round((point[1] - origin_y) / resolution))
         if len(plan_points) > 1:
             draw.line([pixel(point) for point in plan_points], fill=(255, 40, 40), width=2)
-        draw.ellipse((*[v - 3 for v in pixel((-0.2, 0.0))], *[v + 3 for v in pixel((0.0, 0.0))]), fill=(40, 100, 255))
-        draw.ellipse((*[v - 3 for v in pixel((0.6, 0.2))], *[v + 3 for v in pixel((0.6, 0.2))]), fill=(40, 220, 80))
+        draw.ellipse((*[v - 3 for v in pixel((0.0, 0.0))], *[v + 3 for v in pixel((0.0, 0.0))]), fill=(40, 100, 255))
+        draw.ellipse((*[v - 3 for v in pixel((-0.5, 0.19))], *[v + 3 for v in pixel((0.6, 0.2))]), fill=(40, 220, 80))
         draw.text((4, 4), 'Start (blue) / Goal (green) / Nav2 plan (red)', fill=(255, 0, 0))
         map_image.save(out / 'nav2_map_plan.png')
         result_name = {
@@ -89,8 +89,8 @@ def main():
             TaskResult.FAILED: 'FAILED',
         }.get(result, str(result))
         metrics = (
-            'initial_pose_map=(-0.2,0.0,0.0)\n'
-            'goal_pose_map=(0.6,0.2,0.0)\n'
+            'initial_pose_map=(0.0,0.0,0.0)\n'
+            'goal_pose_map=(-0.5,0.19,0.0)\n'
             f'result={result_name}\n'
             f'elapsed_seconds={elapsed:.2f}\n'
             f'feedback_messages={feedback_count}\n'
