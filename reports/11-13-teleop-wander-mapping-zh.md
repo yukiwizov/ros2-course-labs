@@ -103,9 +103,9 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | rosbag metadata 话题/类型/消息数/数据文件预检 | GitHub Actions：通过（合成 metadata 正反例） |
 | PGM 文件头、尺寸与像素数据长度预检 | GitHub Actions：通过（P2/P5、16-bit 与截断文件测试） |
 | `/tf_static` transient-local 录包 QoS 配置 | GitHub Actions：配置结构检查通过 |
-| Gazebo 中键盘驾驶 | （待在课程环境实测） |
-| Gazebo 中障碍物检测与避障 | （待在课程环境实测） |
-| rosbag 录制及话题完整性 | （待填写实际 bag 信息；可用 validate_rosbag.py 预检 topic 类型、消息数和数据文件） |
+| Gazebo 中键盘驾驶（课程 key_publisher + keys_to_twist） | （仍需在课程环境实测；CI 当前模拟轨迹使用专用驱动脚本） |
+| Gazebo 中 Wanderbot 节点实际避障 | （仍需在课程环境实测；合成 LaserScan 控制逻辑已通过 CI） |
+| Gazebo 中真实模拟传感器 rosbag 录制 | GitHub Actions Gazebo Classic：已录得 2,706 条消息（/scan 162、/odom 956、/tf 1,587、/tf_static 1）；bag metadata 预检通过 |
 | SLAM Toolbox 离线建图 | （待在课程环境实测） |
 | map.pgm / map.yaml 保存及 PGM 结构预检 | （待附真实文件；可用 validate_nav_map.py 检查） |
 
