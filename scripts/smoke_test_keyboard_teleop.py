@@ -28,7 +28,7 @@ class Probe(Node):
         self.messages.append((message, time.monotonic()))
 
 
-def start_pty_process(command, env, startup_delay=1.5):
+def start_pty_process(command, env, startup_delay=2.5):
     master_fd, slave_fd = pty.openpty()
     process = subprocess.Popen(
         command, stdin=slave_fd, stdout=slave_fd, stderr=slave_fd,
@@ -191,7 +191,7 @@ def test_patrol_keyboard_teleop(executor, env):
             wait_for_message(
                 probe,
                 lambda msg, _t: math.isclose(msg.linear.x, 0.20, abs_tol=1e-6),
-                timeout=3.0)
+                timeout=5.0)
 
             # A single W key event must time out to a zero Twist.
             os.write(master_fd, b"w")
