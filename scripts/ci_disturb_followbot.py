@@ -114,9 +114,6 @@ def main():
         state.reference_frame = 'world'
         set_request = SetEntityState.Request()
         set_request.state = state
-        before_mask = node.mask_frames
-        before_mask_nonzero = node.mask_nonzero
-        before_commands = len(node.commands)
         before_pose = (state.pose.position.x, state.pose.position.y)
         future = set_client.call_async(set_request)
         result = node.wait_future(future, 8.0, 'Gazebo set-entity-state response')
@@ -125,6 +122,7 @@ def main():
         post_start = node.odom
         start_index = len(node.commands)
         mask_start = node.mask_frames
+        mask_nonzero_start = node.mask_nonzero
         samples = [node.odom]
         deadline = time.monotonic() + 10.0
         while rclpy.ok() and time.monotonic() < deadline:
@@ -141,7 +139,7 @@ def main():
         forward_count = sum(1 for linear, _ in post_commands if abs(linear) > 1e-4)
         turn_count = sum(1 for _, angular in post_commands if abs(angular) > 1e-3)
         post_mask_frames = node.mask_frames - mask_start
-        post_mask_nonzero = node.mask_nonzero - before_mask_nonzero
+        post_mask_nonzero = node.mask_nonzero - mask_nonzero_start
         if post_mask_frames < 10 or post_mask_nonzero < 10:
             raise RuntimeError('camera line mask was lost after the pose/yaw disturbance')
         if forward_count < 10 or turn_count < 1:
