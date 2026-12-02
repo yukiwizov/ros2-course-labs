@@ -71,9 +71,10 @@ def main():
         map_data = yaml.safe_load(map_yaml.read_text(encoding='utf-8'))
         map_image = Image.open(map_yaml.parent / map_data['image']).convert('RGB')
         scale = 8
+        resampling = getattr(Image, "Resampling", Image)
         map_image = map_image.resize(
             (map_image.width * scale, map_image.height * scale),
-            Image.Resampling.NEAREST)
+            resampling.NEAREST)
         draw = ImageDraw.Draw(map_image)
         resolution = float(map_data['resolution'])
         origin_x, origin_y = map_data['origin'][:2]
