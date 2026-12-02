@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+source /opt/ros/humble/setup.bash
+source /tmp/nav2_install/setup.bash
+export TURTLEBOT3_MODEL=waffle
+export LIBGL_ALWAYS_SOFTWARE=1
+export QT_X11_NO_MITSHM=1
+export XDG_RUNTIME_DIR=/tmp/nav2-runtime
+mkdir -p "$XDG_RUNTIME_DIR" /tmp/nav2_evidence
+chmod 700 "$XDG_RUNTIME_DIR"
+OUT=/tmp/nav2_evidence
+MAP_FILE=/tmp/mapping_artifacts/map.yaml
+test -f "$MAP_FILE"
+test -f /tmp/mapping_artifacts/map.pgm
+cp /tmp/mapping_artifacts/map.pgm "$OUT/map.pgm"
+cp "$MAP_FILE" "$OUT/map.yaml"
+python3 scripts/validate_nav_map.py "$MAP_FILE" >"$OUT/map_validation.txt"
+MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
+export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
+setsid Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
+XVFB_PID=$!
+export DISPLAY=:99
+setsid ros2 launch gazebo_ros gzserver.launch.py world:="$MODEL_SHARE/worlds/turtlebot3_world.world" >"$OUT/gzserver.log" 2>&1 &
+GZ_PID=$!
+for attempt in $(seq 1 45); do
+  if ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then break; fi
+  sleep 1
+done
+if ! ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then
+  ros2 service list >"$OUT/gazebo_services.txt" 2>&1 || true
+  echo 'Gazebo factory /spawn_entity service unavailable' >&2
+  exit 1
+fi
+setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
+RSP_PID=$!
+sleep 3
+setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_SHARE/models/turtlebot3_waffle/model.sdf" -x -2.0 -y -0.5 -z 0.01 >"$OUT/spawn.log" 2>&1 &
+SPAWN_PID=$!
+for attempt in $(seq 1 45); do
+  if ros2 topic type /scan 2>/dev/null | grep -qx 'sensor_msgs/msg/LaserScan'; then break; fi
+  sleep 1
+done
+timeout --kill-after=5s 20s ros2 topic echo /scan sensor_msgs/msg/LaserScan --once --qos-reliability best_effort >/dev/null
+
+echo '[1/3] Starting course Nav2 launch with the real SLAM map'
+setsid ros2 launch course_nav2 navigation.launch.py map:="$MAP_FILE" use_sim_time:=true >"$OUT/nav2_launch.log" 2>&1 &
+NAV2_PID=$!
+sleep 15
+ros2 action list >"$OUT/nav2_actions.txt" 2>&1 || true
+ros2 lifecycle nodes >"$OUT/nav2_lifecycle_nodes.txt" 2>&1 || true
+ros2 topic list -t >"$OUT/nav2_topics.txt" 2>&1 || true
+
+echo '[2/3] Setting AMCL initial pose and sending a real navigation goal'
+timeout --kill-after=10s 240s python3 scripts/ci_nav2_goal.py --ros-args -p use_sim_time:=true >"$OUT/nav2_goal.log" 2>&1
+sleep 5
+
+echo '[3/3] Capturing Nav2 RViz result'
+timeout --kill-after=5s 10s import -window root "$OUT/nav2_rviz.png"
+identify "$OUT/nav2_rviz.png"
+echo 'Nav2 localization and navigate_to_pose integration completed.'
