@@ -55,18 +55,19 @@
 | 二维恒速向量、零角速度、里程计累计距离 | GitHub Actions：通过 |
 | Action 手动暂停与自动恢复 | GitHub Actions：通过（合成里程计集成测试） |
 | 二维点机器人自动巡逻 | GitHub Actions：合成里程计集成通过，两个 waypoint 依次到达 |
-| 手动键盘运动与自动恢复 | GitHub Actions：PTY W/A/空格输入使机器人移动 0.135 m，Action 在手动模式保持 active，恢复自动模式后完成 |
+| 手动键盘运动与自动恢复 | GitHub Actions：PTY W/A/空格输入使机器人移动 0.127 m，Action 在手动模式保持 active，恢复自动模式后完成 |
 | Service 模式切换 | GitHub Actions：专用 Service Client 两次切换均收到预期响应 |
 | 键盘 teleop 输入与超时停车 | GitHub Actions：PTY 键盘输入、W/S/A/D 逻辑与按键超时保护测试通过 |
 | Action waypoint 执行与反馈 | GitHub Actions：Action Goal、point_arrived feedback、最终 SUCCEEDED result 通过 |
 | Action 取消与重复 Goal | 代码实现取消响应与活动 Goal 去重；本轮自动化报告未将其列为已验证项目 |
 | 里程计超时停车 | 节点实现 watchdog；实际课程机器人环境的断流测试仍建议补测 |
 
-**自动化运行证据：** [Patrol point-robot integration workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46854018531)，包含 2-D odometry trajectory、Service/Action 日志、手动模式与自动恢复截图。  
+**自动化运行证据：** [Patrol point-robot integration workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46862646449)，包含 2-D odometry trajectory、Service/Action 日志、手动模式与自动恢复截图。  
 
 **截图 1：** Service 调用及响应（真实截图）  
-**截图 2：** Action Goal、Feedback 与 Result（插入真实截图）  
-**截图 3：** Gazebo 巡逻过程（插入真实截图）
+**截图 2：** 手动模式键盘控制（见 workflow artifact `patrol_manual_control.png`）。  
+**截图 3：** 自动恢复后 Action 完成（见 `patrol_auto_resume.png`）。  
+**截图 4：** Action waypoint 轨迹图（见 `patrol_trajectory.png`）。
 
 ## 六、问题与分析
 

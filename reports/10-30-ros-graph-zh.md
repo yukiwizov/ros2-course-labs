@@ -133,7 +133,7 @@ rqt_graph
 | teleop 正确发布 Twist | PTY 键盘集成测试通过 |
 | 跨命名空间 remapping 生效 | `/robot_1` 命名空间的 teleop remap 到 `/robot_2/cmd_vel`，消息路由测试通过 |
 
-**自动化运行证据：** [Dual-robot ROS graph workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46854939081)，包含实时 DDS publisher/subscriber endpoint 生成的节点—话题图、节点列表、话题类型和 PTY 遥控截图。  
+**自动化运行证据：** [Dual-robot ROS graph workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46862906047)，包含实时 DDS publisher/subscriber endpoint 生成的节点—话题图、节点列表、话题类型和 PTY 遥控截图。  
 
 **截图 1：** 单机器人节点/话题图（真实截图）  
 **截图 2：** 双机器人 rqt_graph（真实截图）  
