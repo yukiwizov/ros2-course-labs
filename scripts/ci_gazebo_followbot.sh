@@ -73,7 +73,7 @@ if marker not in content:
     raise SystemExit("TurtleBot3 camera sensor block not found")
 content = content.replace(
     marker,
-    marker + '\n        <pose>0 0 0 0 0.50 0</pose>',
+    marker + '\n        <pose>0 0 0 0 0.0 0</pose>',
     1,
 )
 model.write_text(content, encoding="utf-8")
@@ -109,7 +109,7 @@ cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
     <static>true</static>
     <link name="link">
       <visual name="yellow_line">
-        <geometry><box><size>2.5 0.18 0.01</size></box></geometry>
+        <geometry><box><size>0.01 0.15 0.05</size></box></geometry>
         <material>
           <ambient>1 1 0 1</ambient>
           <diffuse>1 1 0 1</diffuse>
@@ -122,7 +122,7 @@ cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
 SDF
 timeout --kill-after=5s 20s ros2 run gazebo_ros spawn_entity.py \
   -entity ci_yellow_stripe -file "$OUT/ci_yellow_stripe.sdf" \
-  -x 1.283 -y 6.583 -z -0.045 >"$OUT/stripe_spawn.log" 2>&1
+  -x 1.5 -y 6.63 -z 0.117 >"$OUT/stripe_spawn.log" 2>&1
 set -eo pipefail
 source /opt/ros/humble/setup.bash
 export TURTLEBOT3_MODEL=waffle
