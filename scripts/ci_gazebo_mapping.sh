@@ -32,8 +32,27 @@ stop_group() {
 }
 
 cleanup() {
-  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$BAG_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do
-    stop_group "$pid"
+  # Evidence has been flushed; terminate remaining GUI/SLAM groups without
+  # waiting on launch parents, which can otherwise stall the CI container.
+  local pid pgid
+  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID"; do
+    [[ -n "$pid" ]] || continue
+    pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    if [[ -n "$pgid" ]]; then
+      kill -INT -- "-$pgid" 2>/dev/null || true
+    else
+      kill -INT "$pid" 2>/dev/null || true
+    fi
+  done
+  sleep 1
+  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID"; do
+    [[ -n "$pid" ]] || continue
+    pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    if [[ -n "$pgid" ]]; then
+      kill -KILL -- "-$pgid" 2>/dev/null || true
+    else
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
   done
 }
 trap cleanup EXIT
