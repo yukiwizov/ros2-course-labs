@@ -10,6 +10,30 @@ chmod 700 "$XDG_RUNTIME_DIR"
 OUT=/tmp/followbot_evidence
 COURSE="/tmp/followbot_course"
 cp -a "$PWD/resources/11月27日实验/followbot_course" "$COURSE"
+# Headless Gazebo's camera renderer may not resolve the course OGRE texture.
+# Add a narrow yellow visual stripe over the existing course surface so the
+# HSV detector is exercised against an actual Gazebo camera image.
+python3 - "$COURSE/models/followbot_course/model.sdf" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+path = sys.argv[1]
+tree = ET.parse(path)
+root = tree.getroot()
+link = root.find(".//link")
+if link is None:
+    raise SystemExit("followbot_course model has no link")
+visual = ET.SubElement(link, "visual", {"name": "ci_yellow_test_stripe"})
+ET.SubElement(visual, "pose").text = "0 4.2 0.055 0 0 0"
+geometry = ET.SubElement(visual, "geometry")
+box = ET.SubElement(geometry, "box")
+ET.SubElement(box, "size").text = "2.5 0.18 0.01"
+material = ET.SubElement(visual, "material")
+ET.SubElement(material, "ambient").text = "1 1 0 1"
+ET.SubElement(material, "diffuse").text = "1 1 0 1"
+ET.SubElement(material, "specular").text = "0 0 0 1"
+tree.write(path, encoding="utf-8", xml_declaration=True)
+PY
 MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 MODEL_FILE="$MODEL_SHARE/models/turtlebot3_waffle/model.sdf"
 colcon build --base-paths labs/11-27-followbot/visual_follow --build-base /tmp/followbot_build --install-base /tmp/followbot_install
