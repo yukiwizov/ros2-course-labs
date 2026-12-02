@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/followbot-gazebo-integration.yml'
       - 'scripts/ci_capture_followbot.py'
+      - 'scripts/ci_plot_followbot.py'
       - 'scripts/ci_gazebo_followbot.sh'
       - 'scripts/ci_disturb_followbot.py'
       - 'labs/11-27-followbot/**'
@@ -16,6 +17,8 @@ on:
       - '.github/workflows/followbot-gazebo-integration.yml'
       - 'scripts/ci_capture_followbot.py'
       - 'scripts/ci_gazebo_followbot.sh'
+      - 'scripts/ci_disturb_followbot.py'
+      - 'scripts/ci_plot_followbot.py'
       - 'labs/11-27-followbot/**'
       - 'resources/11月27日实验/followbot_course/**'
 permissions:
@@ -37,7 +40,7 @@ jobs:
       - name: Install Gazebo camera and OpenCV dependencies
         run: |
           apt-get update
-          apt-get install -y python3-colcon-common-extensions python3-opencv ros-humble-gazebo-ros-pkgs ros-humble-gazebo-msgs ros-humble-turtlebot3-gazebo ros-humble-cv-bridge xvfb imagemagick libgl1-mesa-dri
+          apt-get install -y python3-colcon-common-extensions python3-opencv python3-matplotlib ros-humble-gazebo-ros-pkgs ros-humble-gazebo-msgs ros-humble-turtlebot3-gazebo ros-humble-cv-bridge xvfb imagemagick libgl1-mesa-dri
       - name: Run TurtleBot3 yellow-line tracking in Gazebo
         timeout-minutes: 12
         run: bash scripts/ci_gazebo_followbot.sh
