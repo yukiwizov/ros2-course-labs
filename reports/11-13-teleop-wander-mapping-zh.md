@@ -103,15 +103,15 @@ RViz Fixed Frame 设为 map，添加 Map 和 LaserScan 显示。
 | rosbag metadata 话题/类型/消息数/数据文件预检 | GitHub Actions：通过（合成 metadata 正反例） |
 | PGM 文件头、尺寸与像素数据长度预检 | GitHub Actions：通过（P2/P5、16-bit 与截断文件测试） |
 | `/tf_static` transient-local 录包 QoS 配置 | GitHub Actions：配置结构检查通过 |
-| Gazebo 中键盘驾驶（课程 key_publisher + keys_to_twist） | GitHub Actions：真实 PTY 键盘节点连接 Gazebo `/cmd_vel`；W/A/D/X/S 均验证方向或停车，46 条 Twist 消息 |
-| Gazebo 中 Wanderbot 节点实际避障 | GitHub Actions：订阅真实 Gazebo `/scan`（77 条扫描），发布 122 条前进与 21 条旋转命令 |
-| Gazebo 中真实模拟传感器 rosbag 录制 | Gazebo Classic：7,010 条消息，时长 73.1 s；/scan 366、/odom 2,153、/tf 3,570、/tf_static 1、/cmd_vel 920；bag metadata 预检通过 |
+| Gazebo 中键盘驾驶（课程 key_publisher + keys_to_twist） | GitHub Actions：真实 PTY 键盘节点连接 Gazebo `/cmd_vel`；W/A/D/X/S 均验证方向或停车，44 条 Twist 消息 |
+| Gazebo 中 Wanderbot 节点实际避障 | GitHub Actions：订阅真实 Gazebo `/scan`（73 条扫描），发布 115 条前进与 20 条旋转命令（共 135 条 Twist） |
+| Gazebo 中真实模拟传感器 rosbag 录制 | Gazebo Classic：6,984 条消息，时长 72.9 s；/scan 364、/odom 2,146、/tf 3,560、/tf_static 1、/cmd_vel 913；bag metadata 预检通过 |
 | SLAM Toolbox bag 回放建图 | Gazebo bag 回放成功生成 `/map`；Nav2 map_saver_cli 保存地图，RViz Map + LaserScan 显示正常 |
-| map.pgm / map.yaml 保存及 PGM 结构预检 | 已保存并通过 validate_nav_map.py：89×102 px，0.05 m/cell，origin=(-2.95,-2.57,0)；PGM P5 / 255 |
+| map.pgm / map.yaml 保存及 PGM 结构预检 | 已保存并通过 validate_nav_map.py：88×102 px，0.05 m/cell，origin=(-2.94,-2.56,0)；PGM P5 / 255 |
 
-**已取得的真实仿真证据：** `rviz_map.png`（RViz Map + LaserScan 截图）、`map.pgm`、`map.yaml`、`scan_demo/`（SQLite rosbag，约 4.2 MiB）及 `rosbag_info.txt`，均已随 GitHub Actions 仿真产物保存。地图为局部覆盖结果（85×102 px），不是完整房间地图。
+**已取得的真实仿真证据：** `rviz_map.png`（RViz Map + LaserScan 截图）、`map.pgm`、`map.yaml`、`scan_demo/`（SQLite rosbag，约 4.2 MiB）及 `rosbag_info.txt`，均已随 GitHub Actions 仿真产物保存。地图为局部覆盖结果（88×102 px，约 4.4 m × 5.1 m），不是完整房间地图。
 
-**行为与建图证据：** 自动化流程分别运行课程 `key_publisher` + `keys_to_twist`（PTY 按键）和真实 `wander` 节点（Gazebo LaserScan），再使用独立方形轨迹驱动完成建图 rosbag。前两项的 `/cmd_vel` 证据与建图 bag 分开记录；建图轨迹本身不冒充键盘或 Wanderbot 驱动。完整截图和日志见 [Gazebo mapping workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46863804231)。
+**行为与建图证据：** 自动化流程分别运行课程 `key_publisher` + `keys_to_twist`（PTY 按键）和真实 `wander` 节点（Gazebo LaserScan），再使用独立方形轨迹驱动完成建图 rosbag。前两项的 `/cmd_vel` 证据与建图 bag 分开记录；建图轨迹本身不冒充键盘或 Wanderbot 驱动。完整截图、地图、rosbag 和日志见 [Gazebo mapping workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46872387410)。
 
 ## 五、思考题
 
@@ -129,4 +129,4 @@ YAML 中的 `occupied_thresh` 和 `free_thresh` 是将图像像素值转换为�
 
 ## 六、实验总结
 
-本次 Gazebo Classic 自动化运行成功完成 TurtleBot3 Waffle 生成、传感器数据录制、SLAM Toolbox 回放、地图保存和 RViz 显示。bag 共 2,700 条消息，地图为 85×102 栅格、分辨率 0.05 m/cell。该地图验证了数据链路与保存流程，但覆盖范围有限，后续应延长机器人行驶路径并重复经过已观测区域以改善地图完整度。键盘遥控和 Wanderbot 的 Gazebo 闭环行为尚未在本次自动化运行中验收，不能据 CI 合成测试替代。
+本次 Gazebo Classic 自动化运行成功完成 TurtleBot3 Waffle 生成、键盘节点遥控、Wanderbot 真实 LaserScan 避障、传感器 rosbag 录制、SLAM Toolbox 回放、地图保存和 RViz 显示。rosbag 共 6,984 条消息、72.9 s；地图为 88×102 栅格、分辨率 0.05 m/cell。地图覆盖范围有限，后续可延长路线并重复经过已观测区域以改善完整度。无扫描、扫描超时和前方无有效测距时的安全停车由独立合成输入测试验证。
