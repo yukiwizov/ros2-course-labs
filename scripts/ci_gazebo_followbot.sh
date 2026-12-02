@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -eo pipefail
+source /opt/ros/humble/setup.bash
+export TURTLEBOT3_MODEL=waffle
+export LIBGL_ALWAYS_SOFTWARE=1
+export QT_X11_NO_MITSHM=1
+export XDG_RUNTIME_DIR=/tmp/followbot-runtime
+mkdir -p "$XDG_RUNTIME_DIR" /tmp/followbot_evidence
+chmod 700 "$XDG_RUNTIME_DIR"
+OUT=/tmp/followbot_evidence
+COURSE="$PWD/resources/11月27日实验/followbot_course"
+MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
+MODEL_FILE="$MODEL_SHARE/models/turtlebot3_waffle/model.sdf"
+export GAZEBO_MODEL_PATH="$COURSE/models:$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
+XVFB_PID= GZ_PID= RSP_PID= SPAWN_PID= FOLLOW_PID=
+stop_group() {
+  local pid="$1"
+  [[ -n "$pid" ]] || return 0
+  kill -0 "$pid" 2>/dev/null || { wait "$pid" 2>/dev/null || true; return 0; }
+  kill -INT -- "-$pid" 2>/dev/null || true
+  sleep 2
+  kill -TERM -- "-$pid" 2>/dev/null || true
+  sleep 1
+  kill -KILL -- "-$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+}
+cleanup() {
+  for pid in "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do stop_group "$pid"; done
+}
+trap cleanup EXIT
+
+echo '[1/4] Starting Xvfb and headless Gazebo course world'
+setsid Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
+XVFB_PID=$!
+export DISPLAY=:99
+sleep 2
+# Reduce camera resolution for deterministic CI while keeping the same camera model/FOV.
+sed -i 's/<width>1920<\//<width>640<\//; s/<height>1080<\//<height>360<\//' "$MODEL_FILE"
+setsid ros2 launch gazebo_ros gzserver.launch.py world:="$COURSE/worlds/course_ros2.world" >"$OUT/gzserver.log" 2>&1 &
+GZ_PID=$!
+sleep 8
+
+echo '[2/4] Publishing robot TF and spawning Waffle on the yellow track'
+setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
+RSP_PID=$!
+sleep 2
+setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 1.0 -y 6.35 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1 &
+SPAWN_PID=$!
+for attempt in $(seq 1 45); do
+  if ros2 topic list 2>/dev/null | grep -qx '/camera/image_raw'; then break; fi
+  sleep 1
+done
+
+echo '[3/4] Running the real visual controller and collecting camera/debug topics'
+setsid ros2 launch visual_follow follow_line.launch.py >"$OUT/follow_line.log" 2>&1 &
+FOLLOW_PID=$!
+timeout --kill-after=5s 30s python3 scripts/ci_capture_followbot.py "$OUT"
+
+echo '[4/4] Captured real camera, annotated image, yellow mask and controller metrics'
+for image in "$OUT"/*.png; do identify "$image"; done
+echo 'Follow-bot Gazebo integration completed; artifacts are in /tmp/followbot_evidence.'

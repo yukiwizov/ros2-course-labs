@@ -1,0 +1,50 @@
+name: Follow-bot Gazebo integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/followbot-gazebo-integration.yml'
+      - 'scripts/ci_capture_followbot.py'
+      - 'scripts/ci_gazebo_followbot.sh'
+      - 'labs/11-27-followbot/**'
+      - 'resources/11月27日实验/followbot_course/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/followbot-gazebo-integration.yml'
+      - 'scripts/ci_capture_followbot.py'
+      - 'scripts/ci_gazebo_followbot.sh'
+      - 'labs/11-27-followbot/**'
+      - 'resources/11月27日实验/followbot_course/**'
+permissions:
+  contents: read
+concurrency:
+  group: followbot-gazebo-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  followbot-gazebo:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    container:
+      image: ros:humble-ros-base-jammy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Gazebo camera and OpenCV dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3-colcon-common-extensions python3-opencv ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo ros-humble-cv-bridge xvfb imagemagick libgl1-mesa-dri
+      - name: Run TurtleBot3 yellow-line tracking in Gazebo
+        timeout-minutes: 12
+        run: bash scripts/ci_gazebo_followbot.sh
+      - name: Upload real camera and tracking evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-11-27-followbot-gazebo-evidence
+          path: /tmp/followbot_evidence/
+          if-no-files-found: warn
+          retention-days: 14
