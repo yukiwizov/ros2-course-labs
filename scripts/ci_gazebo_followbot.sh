@@ -57,7 +57,7 @@ echo '[2/4] Publishing robot TF and spawning Waffle on the yellow track'
 setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
 RSP_PID=$!
 sleep 2
-setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 1.0 -y 6.35 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1 &
+setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 1.0 -y 6.63 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1 &
 SPAWN_PID=$!
 for attempt in $(seq 1 45); do
   if ros2 topic list 2>/dev/null | grep -qx '/camera/image_raw'; then break; fi
