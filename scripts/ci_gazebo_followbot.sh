@@ -78,7 +78,12 @@ content = content.replace(
 )
 model.write_text(content, encoding="utf-8")
 PY
-setsid ros2 launch gazebo_ros gzserver.launch.py world:="$COURSE/worlds/course_ros2.world" factory:=true init:=true >"$OUT/gzserver.log" 2>&1 &
+echo "GAZEBO_PLUGIN_PATH=$GAZEBO_PLUGIN_PATH" >"$OUT/gazebo_environment.txt"
+test -f "$(ros2 pkg prefix gazebo_ros)/lib/libgazebo_ros_factory.so"
+setsid gzserver --verbose "$COURSE/worlds/course_ros2.world" \
+  -s libgazebo_ros_init.so \
+  -s libgazebo_ros_factory.so \
+  -s libgazebo_ros_force_system.so >"$OUT/gzserver.log" 2>&1 &
 GZ_PID=$!
 for attempt in $(seq 1 30); do
   if ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then break; fi
