@@ -48,11 +48,18 @@ sleep 3
 setsid ros2 launch turtlebot3_gazebo spawn_turtlebot3.launch.py x_pose:=-2.0 y_pose:=-0.5 >"$OUT/spawn.log" 2>&1 &
 SPAWN_PID=$!
 for attempt in $(seq 1 60); do
-  if ros2 topic list 2>/dev/null | grep -qx '/scan'; then break; fi
+  scan_type="$(ros2 topic type /scan 2>/dev/null || true)"
+  odom_type="$(ros2 topic type /odom 2>/dev/null || true)"
+  if [[ "$scan_type" == "sensor_msgs/msg/LaserScan" && "$odom_type" == "nav_msgs/msg/Odometry" ]]; then break; fi
   sleep 1
 done
-timeout 20 ros2 topic echo /scan --once >/dev/null
-timeout 20 ros2 topic echo /odom --once >/dev/null
+if [[ "$scan_type" != "sensor_msgs/msg/LaserScan" || "$odom_type" != "nav_msgs/msg/Odometry" ]]; then
+  ros2 topic list -t >"$OUT/topics_before_recording.txt" 2>&1 || true
+  echo "Gazebo sensor topic types were not discovered (scan=$scan_type, odom=$odom_type)." >&2
+  exit 1
+fi
+timeout --kill-after=5s 20s ros2 topic echo /scan sensor_msgs/msg/LaserScan --once >/dev/null
+timeout --kill-after=5s 20s ros2 topic echo /odom nav_msgs/msg/Odometry --once >/dev/null
 
 echo '[2/5] Recording real simulated sensor/TF data and moving the robot'
 setsid ros2 bag record --use-sim-time --qos-profile-overrides-path labs/11-13-teleop-wander/rosbag_qos.yaml -o "$OUT/scan_demo" /scan /tf /tf_static /odom >"$OUT/rosbag_record.log" 2>&1 &
