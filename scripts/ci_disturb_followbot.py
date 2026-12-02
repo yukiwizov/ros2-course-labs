@@ -9,6 +9,7 @@ import rclpy
 from gazebo_msgs.srv import GetEntityState, SetEntityState
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import Twist
 
@@ -22,7 +23,7 @@ class DisturbanceCheck(Node):
         self.mask_nonzero = 0
         self.create_subscription(Odometry, '/odom', self.odom_cb, 10)
         self.create_subscription(Twist, '/cmd_vel', self.cmd_cb, 10)
-        self.create_subscription(Image, '/followbot/debug/mask', self.mask_cb, 10)
+        self.create_subscription(Image, '/followbot/debug/mask', self.mask_cb, qos_profile_sensor_data)
 
     def odom_cb(self, msg):
         self.odom = msg
