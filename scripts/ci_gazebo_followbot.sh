@@ -27,7 +27,7 @@ cleanup() {
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then kill -INT -- "-$pgid" 2>/dev/null || true; else kill -INT "$pid" 2>/dev/null || true; fi
   done
   sleep 1
-  for pid in "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
+  for pid in "$DISTURB_PID" "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then kill -KILL -- "-$pgid" 2>/dev/null || true; else kill -KILL "$pid" 2>/dev/null || true; fi

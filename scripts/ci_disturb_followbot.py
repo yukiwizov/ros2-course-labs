@@ -44,6 +44,14 @@ class DisturbanceCheck(Node):
                 return
         raise RuntimeError(f'timed out waiting for {description}')
 
+    def wait_future(self, future, timeout, description):
+        deadline = time.monotonic() + timeout
+        while rclpy.ok() and not future.done() and time.monotonic() < deadline:
+            rclpy.spin_once(self, timeout_sec=0.1)
+        if not future.done():
+            raise RuntimeError(f'timed out waiting for {description}')
+        return future.result()
+
 
 def main():
     output = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/followbot_evidence')
@@ -58,13 +66,20 @@ def main():
         baseline = node.odom
         if baseline is None:
             raise RuntimeError('odometry disappeared before the disturbance')
-        service_types = dict(node.get_service_names_and_types())
-        get_name = next((name for name, types in service_types.items()
-                         if name.endswith('/get_entity_state')
-                         and 'gazebo_msgs/srv/GetEntityState' in types), None)
-        set_name = next((name for name, types in service_types.items()
-                         if name.endswith('/set_entity_state')
-                         and 'gazebo_msgs/srv/SetEntityState' in types), None)
+        service_types = {}
+        service_deadline = time.monotonic() + 10.0
+        get_name = set_name = None
+        while time.monotonic() < service_deadline:
+            service_types = dict(node.get_service_names_and_types())
+            get_name = next((name for name, types in service_types.items()
+                             if name.endswith('/get_entity_state')
+                             and 'gazebo_msgs/srv/GetEntityState' in types), None)
+            set_name = next((name for name, types in service_types.items()
+                             if name.endswith('/set_entity_state')
+                             and 'gazebo_msgs/srv/SetEntityState' in types), None)
+            if get_name and set_name:
+                break
+            rclpy.spin_once(node, timeout_sec=0.1)
         if not get_name or not set_name:
             raise RuntimeError(
                 f'Gazebo state services not found; available services: {sorted(service_types)}')
@@ -78,9 +93,7 @@ def main():
         get_request.name = 'waffle'
         get_request.reference_frame = 'world'
         future = get_client.call_async(get_request)
-        while rclpy.ok() and not future.done():
-            rclpy.spin_once(node, timeout_sec=0.1)
-        response = future.result()
+        response = node.wait_future(future, 8.0, 'Gazebo get-entity-state response')
         if response is None or not response.success:
             raise RuntimeError('Gazebo could not query the Waffle pose')
         state = response.state
@@ -103,9 +116,7 @@ def main():
         before_commands = len(node.commands)
         before_pose = (state.pose.position.x, state.pose.position.y)
         future = set_client.call_async(set_request)
-        while rclpy.ok() and not future.done():
-            rclpy.spin_once(node, timeout_sec=0.1)
-        result = future.result()
+        result = node.wait_future(future, 8.0, 'Gazebo set-entity-state response')
         if result is None or not result.success:
             raise RuntimeError(f'Gazebo rejected pose disturbance: {getattr(result, "status_message", "no response")}')
         post_start = node.odom
