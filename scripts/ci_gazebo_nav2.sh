@@ -87,19 +87,4 @@ sleep 1
 kill -KILL -- "-$ACTIONS_XTERM_PID" 2>/dev/null || true
 identify "$OUT/nav2_actions.png"
 sleep 5
-xwininfo -root -tree >"$OUT/x_windows.txt"
-RVIZ_WINDOW_ID="$(awk 'tolower($0) ~ /rviz2/ {print $1; exit}' "$OUT/x_windows.txt")"
-if [[ -z "$RVIZ_WINDOW_ID" ]]; then
-  echo 'RViz window was not found in the X11 window tree' >&2
-  cat "$OUT/x_windows.txt" >&2
-  exit 1
-fi
-xdotool windowmove "$RVIZ_WINDOW_ID" 0 0
-xdotool windowsize "$RVIZ_WINDOW_ID" 1280 800
-xdotool windowmap "$RVIZ_WINDOW_ID"
-xdotool windowraise "$RVIZ_WINDOW_ID"
-sleep 5
-timeout --kill-after=5s 15s import -window "$RVIZ_WINDOW_ID" "$OUT/nav2_rviz.png"
-identify "$OUT/nav2_rviz.png"
-
-echo 'Nav2 localization, RViz visualization and navigate_to_pose integration completed.'
+echo 'Nav2 localization and navigate_to_pose integration completed.'

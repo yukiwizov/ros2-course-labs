@@ -37,7 +37,7 @@ jobs:
       - name: Install Gazebo, TurtleBot3, Nav2 and RViz dependencies
         run: |
           apt-get update
-          apt-get install -y python3-colcon-common-extensions python3-yaml ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo ros-humble-turtlebot3-navigation2 ros-humble-nav2-simple-commander ros-humble-rviz2 xvfb xterm imagemagick python3-pil x11-utils xdotool
+          apt-get install -y python3-colcon-common-extensions python3-yaml ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo ros-humble-turtlebot3-navigation2 ros-humble-nav2-simple-commander ros-humble-rviz2 xvfb xterm imagemagick python3-pil
       - name: Build the course Nav2 launch and waypoint packages
         run: |
           colcon build --base-paths labs/11-20-nav2/course_nav2 labs/11-20-nav2/robot_nav --build-base /tmp/nav2_build --install-base /tmp/nav2_install
