@@ -87,7 +87,7 @@ def main():
             raise RuntimeError('switch_mode service unavailable')
         goal = Patrol.Goal()
         first = Point(); first.x = 0.35; first.y = 0.0; first.z = 0.0
-        second = Point(); second.x = 0.35; second.y = 0.55; second.z = 0.0
+        second = Point(); second.x = 0.35; second.y = 1.0; second.z = 0.0
         goal.points = [first, second]
         goal_future = node.action_client.send_goal_async(goal, feedback_callback=node.on_feedback)
         goal_handle = node.spin_until(goal_future, 10.0, 'patrol goal acceptance')
@@ -130,6 +130,8 @@ def main():
                                   position_after[1] - position_before[1])
         if manual_delta < 0.04:
             raise RuntimeError(f'keyboard mode did not move the point robot: delta={manual_delta:.3f}')
+        if result_future.done():
+            raise RuntimeError('patrol action should remain active while keyboard mode pauses waypoint progress')
         time.sleep(0.3)
         subprocess.run(['import', '-window', 'root', str(out / 'patrol_manual_control.png')],
                        check=True, timeout=10.0)
@@ -154,6 +156,7 @@ def main():
             'first_waypoint_reached=True\n'
             'keyboard_mode_service=True\n'
             f'manual_displacement_m={manual_delta:.3f}\n'
+            'action_remained_active_during_keyboard=True\n'
             'automatic_mode_resumed=True\n'
             'patrol_result=SUCCEEDED\n'
             f'feedback_count={len(node.feedback)}\n', encoding='utf-8')
