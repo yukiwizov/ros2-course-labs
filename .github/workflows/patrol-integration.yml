@@ -6,6 +6,7 @@ on:
       - '.github/workflows/patrol-integration.yml'
       - 'scripts/ci_patrol_*.py'
       - 'scripts/ci_patrol.sh'
+      - 'scripts/ci_plot_patrol.py'
       - 'labs/11-06-patrol/**'
   pull_request:
     branches: [main]
@@ -33,13 +34,15 @@ jobs:
       - name: Install ROS build and screenshot utilities
         run: |
           apt-get update
-          apt-get install -y python3-colcon-common-extensions ros-humble-ament-cmake ros-humble-ament-cmake-python ros-humble-rosidl-default-generators ros-humble-rosidl-default-runtime xvfb xterm imagemagick
+          apt-get install -y python3-colcon-common-extensions ros-humble-ament-cmake ros-humble-ament-cmake-python ros-humble-rosidl-default-generators ros-humble-rosidl-default-runtime xvfb xterm imagemagick python3-matplotlib
       - name: Build patrol interfaces and action/service nodes
         run: |
           source /opt/ros/humble/setup.bash
           colcon build --base-paths labs/11-06-patrol/patrol_interfaces labs/11-06-patrol/patrol_robot --build-base /tmp/patrol_build --install-base /tmp/patrol_install
       - name: Run 2-D point-robot action pause/resume and keyboard mode test
         run: bash scripts/ci_patrol.sh
+      - name: Render point-robot trajectory from recorded odometry
+        run: python3 scripts/ci_plot_patrol.py /tmp/patrol_evidence
       - name: Upload patrol trajectory, logs and screenshots
         if: always()
         uses: actions/upload-artifact@v4

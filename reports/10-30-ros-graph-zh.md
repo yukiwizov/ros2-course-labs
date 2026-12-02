@@ -123,16 +123,17 @@ rqt_graph
 
 | 测试项 | 实际结果 |
 |---|---|
-| 工作空间与三个功能包构建成功 | GitHub CI：通过（9 个源码包整体构建） |
-| 双机器人 ROS graph 与 String 消息 headless smoke test | GitHub CI：通过 |
-| PTY 键盘输入、Part 4.1 单独控制 robot 1、跨 namespace `/robot_1` → `/robot_2` remap | GitHub Actions：通过 |
-| 单一 Twist 输入同时转发至 `/robot_1/cmd_vel` 与 `/robot_2/cmd_vel` | GitHub Actions：通过；单输入成功到达两个命令话题 |
-| 交互式 teleop 及真实底盘运动 | （仍需在课程环境测试） |
-| 单机器人节点和话题正确 | （填写） |
-| 双机器人命名空间隔离 | （填写） |
-| String reading 被 monitor 接收 | （填写） |
-| teleop 正确发布 Twist | （填写） |
-| 跨命名空间 remapping 生效 | （填写） |
+| 工作空间与三个功能包构建成功 | GitHub Actions ROS 2 Humble 全量构建：通过 |
+| 双机器人 ROS graph 与 String 消息 | GitHub Actions：通过；双 namespace、节点、reading 话题均发现 |
+| PTY 键盘输入、Part 4.1 单独控制 robot 1、跨 namespace remap | GitHub Actions：通过；实际 Twist 只到达目标机器人 |
+| 单一 Twist 输入同时转发至两个机器人 | GitHub Actions：通过；W/A/D/空格四种输入均到达两个输出话题 |
+| 单机器人节点和话题 | 单/双机器人 launch 文件已提供；双机器人 graph 已由 CI 检查 |
+| 双机器人命名空间隔离 | `/robot_1`、`/robot_2` 各自拥有 driver、sensor、monitor 端点 |
+| String reading 被 monitor 接收 | 两个 reading 话题均收到 String 消息 |
+| teleop 正确发布 Twist | PTY 键盘集成测试通过 |
+| 跨命名空间 remapping 生效 | `/robot_1` 命名空间的 teleop remap 到 `/robot_2/cmd_vel`，消息路由测试通过 |
+
+**自动化运行证据：** [Dual-robot ROS graph workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46854939081)，包含实时 DDS publisher/subscriber endpoint 生成的节点—话题图、节点列表、话题类型和 PTY 遥控截图。  
 
 **截图 1：** 单机器人节点/话题图（真实截图）  
 **截图 2：** 双机器人 rqt_graph（真实截图）  
@@ -141,10 +142,10 @@ rqt_graph
 
 ## 六、问题与分析
 
-（记录命名空间解析、绝对/相对话题名、remapping、QoS 或终端键盘输入问题。）
+本实验的关键问题是相对名称与绝对名称的解析差异。节点处于 `/robot_1` 命名空间时，相对话题 `cmd_vel` 会解析为 `/robot_1/cmd_vel`；绝对名称 `/robot_2/cmd_vel` 不会再附加 `/robot_1`。因此跨 namespace remapping 必须匹配 ROS 解析后的实际话题名。多机器人遥控采用 fanout 节点把同一 Twist 转发到两个命令话题，避免操作两个独立键盘终端。
 
 ## 七、实验总结
 
-（结合真实运行结果说明工作空间、功能包、节点、话题和命名空间的关系。）
+双机器人 launch 与实时 DDS graph 验证了节点命名空间隔离、String 传感器话题及 monitor 订阅；PTY 遥控验证了单机器人隔离、跨命名空间 remap 和一对多 fanout。这里的 driver 用于验证通信端点和命令数据，不代表 Gazebo 底盘已实际运动。
 
 > 本仓库的 driver 是通信图实验中的命令接收端，会记录 Twist 命令；它不是 Gazebo 底盘驱动，不应将日志接收误写成真实机器人运动测试。

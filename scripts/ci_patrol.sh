@@ -28,4 +28,5 @@ for pid in "$MODE_XTERM_PID" "$CMD_XTERM_PID" "$PATROL_PID" "$SIM_PID" "$XVFB_PI
   if [[ -n "$pgid" ]]; then kill -INT -- "-$pgid" 2>/dev/null || kill -INT "$pid" 2>/dev/null || true; fi
 done
 sleep 1
+sleep 1
 echo '11/6 patrol action, mode service, keyboard teleop and 2-D point-robot integration completed.'

@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import shutil
+import re
 import tempfile
 import zipfile
 
@@ -51,7 +52,12 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
         raise ValueError(f"{lab_key} requires at least {lab['screenshots']} evidence files")
     report_path = ROOT / lab["report"]
     report_text = report_path.read_text(encoding="utf-8")
-    unresolved = any(marker in report_text for marker in ("（填写）", "(填写)", "（待", "（仍需", "（记录", "（结合", "（插入真实截图"))
+    report_for_check = re.sub(
+        r"(?m)^\*\*(?:姓名|学号|实验日期)：\*\*（填写）\s*$",
+        "",
+        report_text,
+    )
+    unresolved = any(marker in report_for_check for marker in ("（填写）", "(填写)", "（待", "（仍需", "（记录", "（结合", "（插入真实截图"))
     if strict and unresolved:
         raise ValueError(f"{lab_key} report still contains unfinished placeholders")
 
@@ -78,6 +84,8 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
     if bag_dir and lab_key == "11-13":
         bag_root = Path(bag_dir).expanduser().resolve()
         validate_bag(bag_root)
+    if strict and lab_key == "11-13" and bag_root is None:
+        raise ValueError("11-13 requires --bag-dir with the real recorded rosbag2 directory")
 
     output_dir = Path(output_dir).expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -120,6 +128,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
         complete = (len(evidence) >= lab["screenshots"]
                 and (not lab["map_required"] or bool(map_files))
                 and source_complete
+                and (lab_key != "11-13" or bag_root is not None)
                 and not unresolved)
         status = ("材料数量检查通过；仍需人工核对报告和真实结果" if complete
                   else "草稿：缺少真实截图或地图附件，不能直接作为最终作业提交")

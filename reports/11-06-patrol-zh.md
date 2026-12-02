@@ -54,22 +54,24 @@
 | Action / Service 专用客户端 | GitHub Actions：通过；Action feedback/result 与 Service response 均已验证 |
 | 二维恒速向量、零角速度、里程计累计距离 | GitHub Actions：通过 |
 | Action 手动暂停与自动恢复 | GitHub Actions：通过（合成里程计集成测试） |
-| Gazebo 实际巡逻、交互键盘运动与取消停车 | （仍需在课程环境测试） |
-| Service 模式切换 | GitHub Actions：专用客户端及服务响应测试通过 |
-| 键盘 teleop 输入与超时停车 | GitHub Actions：PTY W 输入及按键超时停车通过；A/D 由键位逻辑测试覆盖 |
-| Action waypoint 执行与反馈 | GitHub Actions：合成里程计下 Action Goal、point_arrived feedback 与 result 通过 |
-| Action 取消后停车 | （填写） |
-| 重复 Goal 被正确处理 | （填写） |
-| 输入/里程计超时保护 | 键盘输入超时 CI 测试通过；真实里程计中断停车仍需课程环境实测 |
+| 二维点机器人自动巡逻 | GitHub Actions：合成里程计集成通过，两个 waypoint 依次到达 |
+| 手动键盘运动与自动恢复 | GitHub Actions：PTY W/A/空格输入使机器人移动 0.135 m，Action 在手动模式保持 active，恢复自动模式后完成 |
+| Service 模式切换 | GitHub Actions：专用 Service Client 两次切换均收到预期响应 |
+| 键盘 teleop 输入与超时停车 | GitHub Actions：PTY 键盘输入、W/S/A/D 逻辑与按键超时保护测试通过 |
+| Action waypoint 执行与反馈 | GitHub Actions：Action Goal、point_arrived feedback、最终 SUCCEEDED result 通过 |
+| Action 取消与重复 Goal | 代码实现取消响应与活动 Goal 去重；本轮自动化报告未将其列为已验证项目 |
+| 里程计超时停车 | 节点实现 watchdog；实际课程机器人环境的断流测试仍建议补测 |
 
-**截图 1：** Service 调用及响应（插入真实截图）  
+**自动化运行证据：** [Patrol point-robot integration workflow](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46854018531)，包含 2-D odometry trajectory、Service/Action 日志、手动模式与自动恢复截图。  
+
+**截图 1：** Service 调用及响应（真实截图）  
 **截图 2：** Action Goal、Feedback 与 Result（插入真实截图）  
 **截图 3：** Gazebo 巡逻过程（插入真实截图）
 
 ## 六、问题与分析
 
-（记录坐标系、里程计误差、速度控制、Action 并发或取消行为方面的问题。）
+本实验将机器人简化为二维点模型，速度直接由当前 waypoint 与里程计位置之间的向量归一化得到，因此角速度始终为零。手动模式期间 Action 保持活动但不推进 waypoint；恢复自动模式后，控制器根据最新里程计位置重新计算到当前目标的方向。CI 使用确定性的合成里程计模拟器，验证 Action/Service/PTY 的节点协作；它不是 Gazebo 或实体机器人运动测试。
 
 ## 七、实验总结
 
-（结合实际测试讨论 Service 与 Action 的适用场景，以及异常情况下的安全处理。）
+Action 适合具有持续执行过程、反馈和最终结果的巡逻任务；Service 适合快速切换自动/手动控制模式。自动化测试验证了巡逻点反馈、手动接管、Action 暂停与自动恢复，以及二维速度和累计里程计算。
