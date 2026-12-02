@@ -8,12 +8,14 @@ export XDG_RUNTIME_DIR=/tmp/followbot-runtime
 mkdir -p "$XDG_RUNTIME_DIR" /tmp/followbot_evidence
 chmod 700 "$XDG_RUNTIME_DIR"
 OUT=/tmp/followbot_evidence
-COURSE="$PWD/resources/11月27日实验/followbot_course"
+COURSE="/tmp/followbot_course"
+cp -a "$PWD/resources/11月27日实验/followbot_course" "$COURSE"
 MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 MODEL_FILE="$MODEL_SHARE/models/turtlebot3_waffle/model.sdf"
-export GAZEBO_MODEL_PATH="$COURSE/models:$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
 colcon build --base-paths labs/11-27-followbot/visual_follow --build-base /tmp/followbot_build --install-base /tmp/followbot_install
 source /tmp/followbot_install/setup.bash
+export GAZEBO_MODEL_PATH="$COURSE/models:$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
+export GAZEBO_PLUGIN_PATH="$(ros2 pkg prefix gazebo_ros)/lib:${GAZEBO_PLUGIN_PATH:-}"
 XVFB_PID= GZ_PID= RSP_PID= SPAWN_PID= FOLLOW_PID=
 stop_group() {
   local pid="$1"
@@ -38,9 +40,18 @@ export DISPLAY=:99
 sleep 2
 # Reduce camera resolution for deterministic CI while keeping the same camera model/FOV.
 sed -i 's/<width>1920<\//<width>640<\//; s/<height>1080<\//<height>360<\//' "$MODEL_FILE"
-setsid ros2 launch gazebo_ros gzserver.launch.py world:="$COURSE/worlds/course_ros2.world" >"$OUT/gzserver.log" 2>&1 &
+setsid ros2 launch gazebo_ros gzserver.launch.py world:="$COURSE/worlds/course_ros2.world" factory:=true init:=true >"$OUT/gzserver.log" 2>&1 &
 GZ_PID=$!
-sleep 8
+for attempt in $(seq 1 30); do
+  if ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then break; fi
+  sleep 1
+done
+if ! ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then
+  ros2 service list >"$OUT/services_before_spawn.txt" 2>&1 || true
+  echo 'Gazebo factory service /spawn_entity did not become available.' >&2
+  exit 1
+fi
+sleep 2
 
 echo '[2/4] Publishing robot TF and spawning Waffle on the yellow track'
 setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
