@@ -7,6 +7,7 @@ on:
       - '.github/workflows/followbot-gazebo-integration.yml'
       - 'scripts/ci_capture_followbot.py'
       - 'scripts/ci_gazebo_followbot.sh'
+      - 'scripts/ci_disturb_followbot.py'
       - 'labs/11-27-followbot/**'
       - 'resources/11月27日实验/followbot_course/**'
   pull_request:

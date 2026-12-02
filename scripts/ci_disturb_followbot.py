@@ -98,6 +98,7 @@ def main():
         set_request = SetEntityState.Request()
         set_request.state = state
         before_mask = node.mask_frames
+        before_mask_nonzero = node.mask_nonzero
         before_commands = len(node.commands)
         before_pose = (state.pose.position.x, state.pose.position.y)
         future = set_client.call_async(set_request)
@@ -125,7 +126,8 @@ def main():
         forward_count = sum(1 for linear, _ in post_commands if abs(linear) > 1e-4)
         turn_count = sum(1 for _, angular in post_commands if abs(angular) > 1e-3)
         post_mask_frames = node.mask_frames - mask_start
-        if post_mask_frames < 10 or node.mask_nonzero == 0:
+        post_mask_nonzero = node.mask_nonzero - before_mask_nonzero
+        if post_mask_frames < 10 or post_mask_nonzero < 10:
             raise RuntimeError('camera line mask was lost after the pose/yaw disturbance')
         if forward_count < 10 or turn_count < 1:
             raise RuntimeError('visual controller did not continue forward/steering commands after disturbance')
@@ -136,6 +138,7 @@ def main():
             f'lateral_offset_m={offset:.2f}\nyaw_offset_rad=0.15\n'
             f'baseline_commands={baseline_command_count}\n'
             f'post_disturbance_mask_frames={post_mask_frames}\n'
+            f'post_disturbance_nonzero_mask_frames={post_mask_nonzero}\n'
             f'post_disturbance_forward_commands={forward_count}\n'
             f'post_disturbance_angular_commands={turn_count}\n'
             f'post_disturbance_path_length_m={path_length:.3f}\n'
