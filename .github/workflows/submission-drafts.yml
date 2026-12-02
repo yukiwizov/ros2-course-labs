@@ -1,0 +1,33 @@
+name: Draft submission archives
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/submission-drafts.yml'
+      - 'scripts/package_submission.py'
+      - 'scripts/validate_nav_map.py'
+      - 'scripts/validate_rosbag.py'
+      - 'labs/**'
+      - 'reports/**'
+permissions:
+  contents: read
+jobs:
+  package-drafts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install map metadata parser
+        run: python -m pip install pyyaml
+      - name: Build one draft ZIP per experiment
+        run: python scripts/package_submission.py --student-id DRAFT --name '待填写' --lab all --output-dir dist
+      - name: Upload draft submission archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: ros2-course-lab-draft-submissions
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
