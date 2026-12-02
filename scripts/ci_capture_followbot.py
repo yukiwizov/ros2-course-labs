@@ -111,10 +111,16 @@ class EvidenceCapture(Node):
         angular = [command[1] for command in self.commands if abs(command[1]) > 1e-3]
         (self.output_dir / 'followbot_metrics.txt').write_text(
             f'camera_frames={self.frames}\nmask_pixels={mask_pixels}\n'
+            f'mask_fraction={mask_fraction:.4f}\n'
             f'cmd_vel_messages={len(self.commands)}\n'
-            f'forward_commands={len(moving)}\nangular_commands={len(angular)}\n',
+            f'forward_commands={len(moving)}\nangular_commands={len(angular)}\n'
+            f'odom_samples={len(self.odom_samples)}\npath_length_m={path_length:.3f}\n',
             encoding='utf-8')
-        print(f'Follow-bot Gazebo evidence captured: frames={self.frames}, mask_pixels={mask_pixels}, commands={len(self.commands)}')
+        with (self.output_dir / 'followbot_trajectory.csv').open('w', encoding='utf-8') as handle:
+            handle.write('monotonic_time,x,y\n')
+            for sample in self.odom_samples:
+                handle.write(f'{sample[0]:.6f},{sample[1]:.6f},{sample[2]:.6f}\n')
+        print(f'Follow-bot Gazebo evidence captured: frames={self.frames}, mask_pixels={mask_pixels}, path_length={path_length:.3f} m, commands={len(self.commands)}')
 
 
 def main():

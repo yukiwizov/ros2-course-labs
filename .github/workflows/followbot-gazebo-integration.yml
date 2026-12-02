@@ -40,6 +40,8 @@ jobs:
       - name: Run TurtleBot3 yellow-line tracking in Gazebo
         timeout-minutes: 12
         run: bash scripts/ci_gazebo_followbot.sh
+      - name: Render the recorded Gazebo odometry trajectory
+        run: python3 scripts/ci_plot_followbot.py /tmp/followbot_evidence
       - name: Upload real camera and tracking evidence
         if: always()
         uses: actions/upload-artifact@v4
