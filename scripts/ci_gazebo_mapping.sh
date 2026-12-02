@@ -11,8 +11,11 @@ chmod 700 "$XDG_RUNTIME_DIR"
 OUT=/tmp/course_evidence
 MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
+colcon build --base-paths labs/11-13-teleop-wander/robot_lab --build-base /tmp/wander_build --install-base /tmp/wander_install
+source /tmp/wander_install/setup.bash
+export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
 WORLD="$MODEL_SHARE/worlds/turtlebot3_world.world"
-GZ_PID= RSP_PID= SPAWN_PID= BAG_PID= SLAM_PID= XVFB_PID= RVIZ_PID=
+GZ_PID= RSP_PID= SPAWN_PID= BAG_PID= WANDER_PID= SLAM_PID= XVFB_PID= RVIZ_PID=
 
 # Launch long-running ROS processes in their own process groups. Sending a
 # signal only to "ros2 launch" can leave its Gazebo child alive indefinitely.
@@ -36,7 +39,7 @@ cleanup() {
   # waiting on launch parents, which can otherwise stall the CI container.
   local pid pgid shell_pgid
   shell_pgid="$(ps -o pgid= -p "$" 2>/dev/null | tr -d ' ' || true)"
-  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID"; do
+  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then
@@ -82,9 +85,14 @@ timeout --kill-after=5s 20s ros2 topic echo /scan sensor_msgs/msg/LaserScan --on
 timeout --kill-after=5s 20s ros2 topic echo /odom nav_msgs/msg/Odometry --once >/dev/null
 
 echo '[2/5] Recording real simulated sensor/TF data and moving the robot'
-setsid ros2 bag record --use-sim-time --qos-profile-overrides-path labs/11-13-teleop-wander/rosbag_qos.yaml -o "$OUT/scan_demo" /scan /tf /tf_static /odom >"$OUT/rosbag_record.log" 2>&1 &
+setsid ros2 bag record --use-sim-time --qos-profile-overrides-path labs/11-13-teleop-wander/rosbag_qos.yaml -o "$OUT/scan_demo" /scan /tf /tf_static /odom /cmd_vel >"$OUT/rosbag_record.log" 2>&1 &
 BAG_PID=$!
 sleep 4
+setsid ros2 run robot_lab wander --ros-args -p safe_distance:=0.5 -p linear_speed:=0.12 -p angular_speed:=0.6 -p spin_seconds:=1.0 -p forward_seconds:=5.0 >"$OUT/wander.log" 2>&1 &
+WANDER_PID=$!
+timeout --kill-after=5s 25s python3 scripts/ci_capture_wander.py "$OUT" 15
+stop_group "$WANDER_PID"
+WANDER_PID=
 python3 scripts/ci_drive_square.py
 sleep 3
 stop_group "$BAG_PID"

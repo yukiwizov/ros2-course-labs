@@ -4,6 +4,7 @@ import time
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import LaserScan
 
@@ -19,7 +20,8 @@ class Wander(Node):
         self.declare_parameter('front_angle_degrees', 15.0)
         self.declare_parameter('scan_timeout', 0.5)
         self.pub = self.create_publisher(Twist, 'cmd_vel', 10)
-        self.sub = self.create_subscription(LaserScan, 'scan', self.scan_cb, 10)
+        self.sub = self.create_subscription(
+            LaserScan, 'scan', self.scan_cb, qos_profile_sensor_data)
         self.range_ahead = float('nan')
         self.last_scan_time = None
         self.driving_forward = True
