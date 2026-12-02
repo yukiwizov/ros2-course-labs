@@ -62,7 +62,12 @@ if [[ "$waypoint_status" -ne 0 && "$waypoint_status" -ne 124 && "$waypoint_statu
   echo "robot_nav waypoint client exited unexpectedly: $waypoint_status" >&2
   exit "$waypoint_status"
 fi
-grep -q 'Waypoint reached successfully' "$OUT/robot_nav_waypoints.log"
+reached_count="$(grep -c 'Waypoint reached successfully' "$OUT/robot_nav_waypoints.log" || true)"
+if [[ "$reached_count" -lt 3 ]]; then
+  echo "Expected at least three successful waypoint arrivals to prove cyclic wrap; got $reached_count." >&2
+  exit 1
+fi
+echo "Cyclic waypoint integration: $reached_count successful arrivals."
 setsid xterm -T "Nav2 navigation result" -geometry 120x30+0+0 -e bash -lc "cat '$OUT/nav2_metrics.txt'; echo; tail -n 12 '$OUT/robot_nav_waypoints.log'; sleep 10" >"$OUT/nav2_xterm.log" 2>&1 &
 XTERM_PID=$!
 sleep 2

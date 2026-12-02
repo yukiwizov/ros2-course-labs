@@ -70,21 +70,25 @@ def main():
         map_yaml = Path('/tmp/mapping_artifacts/map.yaml')
         map_data = yaml.safe_load(map_yaml.read_text(encoding='utf-8'))
         map_image = Image.open(map_yaml.parent / map_data['image']).convert('RGB')
+        scale = 8
+        map_image = map_image.resize(
+            (map_image.width * scale, map_image.height * scale),
+            Image.Resampling.NEAREST)
         draw = ImageDraw.Draw(map_image)
         resolution = float(map_data['resolution'])
         origin_x, origin_y = map_data['origin'][:2]
         height = map_image.height
         def pixel(point):
-            return (round((point[0] - origin_x) / resolution),
-                    height - 1 - round((point[1] - origin_y) / resolution))
+            return (scale * round((point[0] - origin_x) / resolution),
+                    scale * (height - 1 - round((point[1] - origin_y) / resolution)))
         if len(plan_points) > 1:
-            draw.line([pixel(point) for point in plan_points], fill=(255, 40, 40), width=2)
-        def marker_box(point, radius=3):
+            draw.line([pixel(point) for point in plan_points], fill=(255, 40, 40), width=scale * 2)
+        def marker_box(point, radius=3 * scale):
             px, py = pixel(point)
             return (px - radius, py - radius, px + radius, py + radius)
         draw.ellipse(marker_box((-2.0, -0.5)), fill=(40, 100, 255))
         draw.ellipse(marker_box((-1.5, -0.5)), fill=(40, 220, 80))
-        draw.text((4, 4), 'Start (blue) / Goal (green) / Nav2 plan (red)', fill=(255, 0, 0))
+        draw.text((8, 8), 'Start (blue) / Goal (green) / Nav2 plan (red)', fill=(255, 0, 0))
         map_image.save(out / 'nav2_map_plan.png')
         result_name = {
             TaskResult.SUCCEEDED: 'SUCCEEDED',
@@ -92,8 +96,8 @@ def main():
             TaskResult.FAILED: 'FAILED',
         }.get(result, str(result))
         metrics = (
-            'initial_pose_map=(0.0,0.0,0.0)\n'
-            'goal_pose_map=(-0.5,0.19,0.0)\n'
+            'initial_pose_map=(-2.0,-0.5,0.0)\n'
+            'goal_pose_map=(-1.5,-0.5,0.0)\n'
             f'result={result_name}\n'
             f'elapsed_seconds={elapsed:.2f}\n'
             f'feedback_messages={feedback_count}\n'
