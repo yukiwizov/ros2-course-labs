@@ -38,7 +38,7 @@ jobs:
       - name: Install headless Gazebo, SLAM and RViz dependencies
         run: |
           apt-get update
-          apt-get install -y python3-colcon-common-extensions ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo ros-humble-slam-toolbox ros-humble-nav2-map-server ros-humble-rviz2 python3-yaml xvfb imagemagick libgl1-mesa-dri
+          apt-get install -y python3-colcon-common-extensions ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo ros-humble-slam-toolbox ros-humble-nav2-map-server ros-humble-rviz2 python3-yaml xvfb xterm imagemagick libgl1-mesa-dri
       - name: Run Gazebo bag recording, SLAM replay, map save and RViz capture
         timeout-minutes: 12
         run: bash scripts/ci_gazebo_mapping.sh

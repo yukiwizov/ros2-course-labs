@@ -14,11 +14,30 @@ export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
 colcon build --base-paths labs/11-13-teleop-wander/robot_lab --build-base /tmp/wander_build --install-base /tmp/wander_install
 source /tmp/wander_install/setup.bash
 export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
+setsid Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
+XVFB_PID=$!
+export DISPLAY=:99
+sleep 2
 WORLD="$MODEL_SHARE/worlds/turtlebot3_world.world"
-GZ_PID= RSP_PID= SPAWN_PID= BAG_PID= WANDER_PID= KEYS_PID= SLAM_PID= XVFB_PID= RVIZ_PID=
+GZ_PID= RSP_PID= SPAWN_PID= BAG_PID= WANDER_PID= KEYS_PID= SLAM_PID= XVFB_PID= RVIZ_PID= WANDER_XTERM_PID= KEYBOARD_XTERM_PID= BAG_XTERM_PID=
 
 # Launch long-running ROS processes in their own process groups. Sending a
 # signal only to "ros2 launch" can leave its Gazebo child alive indefinitely.
+stop_xterm() {
+  local pid="$1" pgid shell_pgid
+  [[ -n "$pid" ]] || return 0
+  pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d " " || true)"
+  shell_pgid="$(ps -o pgid= -p "$BASHPID" 2>/dev/null | tr -d " " || true)"
+  if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then
+    kill -INT -- "-$pgid" 2>/dev/null || true
+    sleep 1
+    kill -KILL -- "-$pgid" 2>/dev/null || true
+  else
+    kill -INT "$pid" 2>/dev/null || true
+    sleep 1
+    kill -KILL "$pid" 2>/dev/null || true
+  fi
+}
 stop_group() {
   local pid="$1"
   [[ -n "$pid" ]] || return 0
@@ -39,7 +58,7 @@ cleanup() {
   # waiting on launch parents, which can otherwise stall the CI container.
   local pid pgid shell_pgid
   shell_pgid="$(ps -o pgid= -p "$BASHPID" 2>/dev/null | tr -d ' ' || true)"
-  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID" "$KEYS_PID"; do
+  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID" "$KEYS_PID" "$WANDER_XTERM_PID" "$KEYBOARD_XTERM_PID" "$BAG_XTERM_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then
@@ -88,14 +107,28 @@ echo '[2/5] Recording real simulated sensor/TF data and moving the robot'
 setsid ros2 bag record --use-sim-time --qos-profile-overrides-path labs/11-13-teleop-wander/rosbag_qos.yaml -o "$OUT/scan_demo" /scan /tf /tf_static /odom /cmd_vel >"$OUT/rosbag_record.log" 2>&1 &
 BAG_PID=$!
 sleep 4
+setsid xterm -T "Wanderbot cmd_vel" -geometry 120x28+0+0 -e bash -lc 'source /opt/ros/humble/setup.bash; ros2 topic echo /cmd_vel geometry_msgs/msg/Twist' >"$OUT/wander_xterm.log" 2>&1 &
+WANDER_XTERM_PID=$!
+sleep 2
 setsid ros2 run robot_lab wander --ros-args -p use_sim_time:=true -p safe_distance:=0.5 -p linear_speed:=0.12 -p angular_speed:=0.6 -p spin_seconds:=1.0 -p forward_seconds:=5.0 >"$OUT/wander.log" 2>&1 &
 WANDER_PID=$!
 timeout --kill-after=5s 25s python3 scripts/ci_capture_wander.py "$OUT" 18
+sleep 1
+timeout --kill-after=5s 10s import -window root "$OUT/wander_cmd_vel.png"
+stop_xterm "$WANDER_XTERM_PID"
+WANDER_XTERM_PID=
 stop_group "$WANDER_PID"
 WANDER_PID=
+setsid xterm -T "Keyboard teleop cmd_vel" -geometry 120x28+0+0 -e bash -lc 'source /opt/ros/humble/setup.bash; ros2 topic echo /cmd_vel geometry_msgs/msg/Twist' >"$OUT/keyboard_xterm.log" 2>&1 &
+KEYBOARD_XTERM_PID=$!
+sleep 2
 setsid ros2 run robot_lab keys_to_twist --ros-args -p use_sim_time:=true >"$OUT/keys_to_twist.log" 2>&1 &
 KEYS_PID=$!
 timeout --kill-after=5s 35s python3 scripts/ci_test_wander_teleop.py "$OUT"
+sleep 1
+timeout --kill-after=5s 10s import -window root "$OUT/keyboard_teleop.png"
+stop_xterm "$KEYBOARD_XTERM_PID"
+KEYBOARD_XTERM_PID=
 stop_group "$KEYS_PID"
 KEYS_PID=
 python3 scripts/ci_drive_square.py
@@ -104,6 +137,12 @@ stop_group "$BAG_PID"
 BAG_PID=
 python3 scripts/validate_rosbag.py "$OUT/scan_demo"
 ros2 bag info "$OUT/scan_demo" >"$OUT/rosbag_info.txt"
+setsid xterm -T "rosbag info" -geometry 120x28+0+0 -e bash -lc "cat \"$OUT/rosbag_info.txt\"; sleep 10" >"$OUT/bag_info_xterm.log" 2>&1 &
+BAG_XTERM_PID=$!
+sleep 2
+timeout --kill-after=5s 10s import -window root "$OUT/rosbag_info.png"
+stop_xterm "$BAG_XTERM_PID"
+BAG_XTERM_PID=
 
 echo '[3/5] Stopping Gazebo before deterministic bag replay'
 for pid in "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do stop_group "$pid"; done
