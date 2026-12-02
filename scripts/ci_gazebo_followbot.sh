@@ -12,6 +12,8 @@ COURSE="$PWD/resources/11月27日实验/followbot_course"
 MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 MODEL_FILE="$MODEL_SHARE/models/turtlebot3_waffle/model.sdf"
 export GAZEBO_MODEL_PATH="$COURSE/models:$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
+colcon build --base-paths labs/11-27-followbot/visual_follow --build-base /tmp/followbot_build --install-base /tmp/followbot_install
+source /tmp/followbot_install/setup.bash
 XVFB_PID= GZ_PID= RSP_PID= SPAWN_PID= FOLLOW_PID=
 stop_group() {
   local pid="$1"
