@@ -19,8 +19,6 @@ XVFB_PID=$!
 export DISPLAY=:99
 sleep 2
 WORLD="$MODEL_SHARE/worlds/turtlebot3_world.world"
-GZ_PID= RSP_PID= SPAWN_PID= BAG_PID= WANDER_PID= KEYS_PID= SLAM_PID= XVFB_PID= RVIZ_PID= WANDER_XTERM_PID= KEYBOARD_XTERM_PID= BAG_XTERM_PID=
-
 # Launch long-running ROS processes in their own process groups. Sending a
 # signal only to "ros2 launch" can leave its Gazebo child alive indefinitely.
 stop_xterm() {
@@ -58,7 +56,7 @@ cleanup() {
   # waiting on launch parents, which can otherwise stall the CI container.
   local pid pgid shell_pgid
   shell_pgid="$(ps -o pgid= -p "$BASHPID" 2>/dev/null | tr -d ' ' || true)"
-  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID" "$KEYS_PID" "$WANDER_XTERM_PID" "$KEYBOARD_XTERM_PID" "$BAG_XTERM_PID"; do
+  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID" "$KEYS_PID" "$WANDER_XTERM_PID" "$KEYBOARD_XTERM_PID" "$BAG_XTERM_PID" "$BAG_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then
@@ -68,7 +66,7 @@ cleanup() {
     fi
   done
   sleep 1
-  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID"; do
+  for pid in "$RVIZ_PID" "$SLAM_PID" "$XVFB_PID" "$WANDER_PID" "$KEYS_PID" "$WANDER_XTERM_PID" "$KEYBOARD_XTERM_PID" "$BAG_XTERM_PID" "$BAG_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then
