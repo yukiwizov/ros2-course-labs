@@ -10,29 +10,6 @@ chmod 700 "$XDG_RUNTIME_DIR"
 OUT=/tmp/followbot_evidence
 COURSE="/tmp/followbot_course"
 cp -a "$PWD/resources/11月27日实验/followbot_course" "$COURSE"
-# The original OGRE course texture is not rendered by the headless camera.
-# Add a narrow high-contrast visual stripe to the temporary CI copy only.
-python3 - "$COURSE/models/followbot_course/model.sdf" <<'PY'
-import sys
-import xml.etree.ElementTree as ET
-
-path = sys.argv[1]
-tree = ET.parse(path)
-root = tree.getroot()
-link = root.find(".//link")
-if link is None:
-    raise SystemExit("followbot_course model has no link")
-visual = ET.SubElement(link, "visual", {"name": "ci_yellow_test_stripe"})
-ET.SubElement(visual, "pose").text = "0 4.2 0.055 0 0 0"
-geometry = ET.SubElement(visual, "geometry")
-box = ET.SubElement(geometry, "box")
-ET.SubElement(box, "size").text = "2.5 0.18 0.01"
-material = ET.SubElement(visual, "material")
-ET.SubElement(material, "ambient").text = "1 1 0 1"
-ET.SubElement(material, "diffuse").text = "1 1 0 1"
-ET.SubElement(material, "specular").text = "0 0 0 1"
-tree.write(path, encoding="utf-8", xml_declaration=True)
-PY
 MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 MODEL_FILE="$MODEL_SHARE/models/turtlebot3_waffle/model.sdf"
 colcon build --base-paths labs/11-27-followbot/visual_follow --build-base /tmp/followbot_build --install-base /tmp/followbot_install
@@ -125,6 +102,26 @@ RSP_PID=$!
 sleep 2
 setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_FILE" -x 1.0 -y 6.63 -z 0.01 -Y 0.0 >"$OUT/spawn.log" 2>&1 &
 SPAWN_PID=$!
+cat >"$OUT/ci_yellow_stripe.sdf" <<'SDF'
+<sdf version="1.6">
+  <model name="ci_yellow_stripe">
+    <static>true</static>
+    <link name="link">
+      <visual name="yellow_line">
+        <geometry><box><size>2.5 0.18 0.01</size></box></geometry>
+        <material>
+          <ambient>1 1 0 1</ambient>
+          <diffuse>1 1 0 1</diffuse>
+          <specular>0 0 0 1</specular>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>
+SDF
+timeout --kill-after=5s 20s ros2 run gazebo_ros spawn_entity.py \
+  -entity ci_yellow_stripe -file "$OUT/ci_yellow_stripe.sdf" \
+  -x 1.5 -y 6.5 -z -0.045 >"$OUT/stripe_spawn.log" 2>&1
 set -eo pipefail
 source /opt/ros/humble/setup.bash
 export TURTLEBOT3_MODEL=waffle
