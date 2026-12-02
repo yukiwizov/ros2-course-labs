@@ -17,11 +17,11 @@ colcon build --base-paths labs/11-27-followbot/visual_follow --build-base /tmp/f
 source /tmp/followbot_install/setup.bash
 export GAZEBO_MODEL_PATH="$COURSE/models:$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
 export GAZEBO_PLUGIN_PATH="$(ros2 pkg prefix gazebo_ros)/lib:${GAZEBO_PLUGIN_PATH:-}"
-XVFB_PID= GZ_PID= RSP_PID= SPAWN_PID= FOLLOW_PID=
+XVFB_PID= GZ_PID= RSP_PID= SPAWN_PID= FOLLOW_PID= DISTURB_PID=
 cleanup() {
   local pid pgid shell_pgid
   shell_pgid="$(ps -o pgid= -p "$BASHPID" 2>/dev/null | tr -d ' ' || true)"
-  for pid in "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
+  for pid in "$DISTURB_PID" "$FOLLOW_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
     [[ -n "$pid" ]] || continue
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$pgid" && "$pgid" != "$shell_pgid" ]]; then kill -INT -- "-$pgid" 2>/dev/null || true; else kill -INT "$pid" 2>/dev/null || true; fi
@@ -54,7 +54,8 @@ content = content.replace(marker, marker + '\n        <pose>0 0 0 0 0.25 0</pose
 model.write_text(content, encoding='utf-8')
 PY
 test -f "$(ros2 pkg prefix gazebo_ros)/lib/libgazebo_ros_factory.so"
-setsid gzserver --verbose -s libgazebo_ros_init.so -s libgazebo_ros_factory.so -s libgazebo_ros_force_system.so "$COURSE/worlds/course_ros2.world" >"$OUT/gzserver.log" 2>&1 &
+test -f "$(ros2 pkg prefix gazebo_ros)/lib/libgazebo_ros_state.so"
+setsid gzserver --verbose -s libgazebo_ros_init.so -s libgazebo_ros_factory.so -s libgazebo_ros_force_system.so -s libgazebo_ros_state.so "$COURSE/worlds/course_ros2.world" >"$OUT/gzserver.log" 2>&1 &
 GZ_PID=$!
 for attempt in $(seq 1 40); do
   if ros2 service list 2>/dev/null | grep -qx '/spawn_entity'; then break; fi
@@ -77,7 +78,11 @@ timeout --kill-after=5s 20s ros2 topic echo /camera/image_raw sensor_msgs/msg/Im
 echo '[3/4] Running the real visual controller and collecting camera/debug topics'
 setsid ros2 launch visual_follow follow_line.launch.py >"$OUT/follow_line.log" 2>&1 &
 FOLLOW_PID=$!
+setsid python3 scripts/ci_disturb_followbot.py "$OUT" >"$OUT/followbot_disturbance.log" 2>&1 &
+DISTURB_PID=$!
 timeout --kill-after=5s 55s python3 scripts/ci_capture_followbot.py "$OUT"
+wait "$DISTURB_PID"
+DISTURB_PID=
 
 echo '[4/4] Captured real camera, annotated image, yellow mask and controller metrics'
 for image in "$OUT"/*.png; do identify "$image"; done
