@@ -78,7 +78,7 @@ def main():
         draw = ImageDraw.Draw(map_image)
         resolution = float(map_data['resolution'])
         origin_x, origin_y = map_data['origin'][:2]
-        grid_grid_height = map_image.height // scale
+        grid_height = map_image.height // scale
         def pixel(point):
             return (scale * round((point[0] - origin_x) / resolution),
                     scale * (grid_height - 1 - round((point[1] - origin_y) / resolution)))
