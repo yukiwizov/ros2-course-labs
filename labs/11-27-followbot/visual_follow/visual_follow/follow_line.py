@@ -68,7 +68,12 @@ class FollowLine(Node):
         return max(low, min(high, value))
 
     def publish_stop(self):
-        self.cmd_pub.publish(Twist())
+        if not rclpy.ok():
+            return
+        try:
+            self.cmd_pub.publish(Twist())
+        except Exception as exc:
+            self.get_logger().debug(f'Skipping stop publish during shutdown: {exc}')
 
     def image_callback(self, msg):
         self.last_image_time = time.monotonic()

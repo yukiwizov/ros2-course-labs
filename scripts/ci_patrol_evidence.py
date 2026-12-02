@@ -59,6 +59,11 @@ class PatrolEvidence(Node):
         print(response.message, flush=True)
         return response.message
 
+    def pump_for(self, duration):
+        deadline = time.monotonic() + duration
+        while rclpy.ok() and time.monotonic() < deadline:
+            rclpy.spin_once(self, timeout_sec=0.05)
+
     def wait_feedback_index(self, index, timeout=20.0):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -97,7 +102,6 @@ def main():
         node.wait_feedback_index(0, timeout=20.0)
 
         node.switch_mode(True)
-        position_before = node.positions[-1][1:]
         master_fd, slave_fd = pty.openpty()
         env = dict(os.environ); env['TERM'] = 'xterm-256color'; env['PYTHONUNBUFFERED'] = '1'
         teleop = subprocess.Popen(
@@ -118,13 +122,14 @@ def main():
                 raise RuntimeError(f'patrol keyboard teleop exited early: {transcript.decode(errors="replace")}')
         else:
             raise RuntimeError('patrol keyboard teleop did not become ready')
-        time.sleep(0.5)
+        node.pump_for(0.5)
+        position_before = node.positions[-1][1:]
         os.write(master_fd, b'w')
-        time.sleep(0.45)
+        node.pump_for(0.45)
         os.write(master_fd, b'a')
-        time.sleep(0.45)
+        node.pump_for(0.45)
         os.write(master_fd, b' ')
-        time.sleep(0.4)
+        node.pump_for(0.4)
         position_after = node.positions[-1][1:]
         manual_delta = math.hypot(position_after[0] - position_before[0],
                                   position_after[1] - position_before[1])
