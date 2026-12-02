@@ -94,6 +94,11 @@ if [[ -z "$RVIZ_WINDOW_ID" ]]; then
   cat "$OUT/x_windows.txt" >&2
   exit 1
 fi
+xdotool windowmove "$RVIZ_WINDOW_ID" 0 0
+xdotool windowsize "$RVIZ_WINDOW_ID" 1280 800
+xdotool windowmap "$RVIZ_WINDOW_ID"
+xdotool windowraise "$RVIZ_WINDOW_ID"
+sleep 5
 timeout --kill-after=5s 15s import -window "$RVIZ_WINDOW_ID" "$OUT/nav2_rviz.png"
 identify "$OUT/nav2_rviz.png"
 
