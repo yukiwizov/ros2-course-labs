@@ -39,14 +39,16 @@ jobs:
       - name: Install Gazebo, TurtleBot3, Nav2 and inspection dependencies
         run: |
           export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y python3-colcon-common-extensions python3-yaml python3-pil \
+          apt-get update -qq
+          apt-get install -y --no-install-recommends python3-colcon-common-extensions python3-yaml python3-pil \
             ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo \
             ros-humble-turtlebot3-navigation2 ros-humble-nav2-simple-commander \
             ros-humble-nav2-msgs ros-humble-sensor-msgs ros-humble-std-srvs \
             ros-humble-cv-bridge ros-humble-rclpy python3-opencv \
             ros-humble-action-msgs ros-humble-launch-ros ros-humble-rviz2 \
-            xvfb xterm imagemagick
+            xvfb xauth imagemagick
+          apt-get clean
+          rm -rf /var/lib/apt/lists/*
       - name: Build final project interfaces and nodes
         run: |
           export PATH=/usr/bin:$PATH
