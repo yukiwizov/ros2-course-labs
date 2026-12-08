@@ -4,9 +4,7 @@
     <include><uri>model://ground_plane</uri></include>
     <include><uri>model://sun</uri></include>
     <!-- Reuse the stock TurtleBot3 world model unchanged; only add floor markers. -->
-    <model name="turtlebot3_world"><static>true</static>
-      <include><uri>model://turtlebot3_world</uri></include>
-    </model>
+    <include><uri>model://turtlebot3_world</uri></include>
 
     <!-- Marker centers are expressed in Gazebo world coordinates. Align these
          with the map-frame station definitions after checking map/world origin. -->
