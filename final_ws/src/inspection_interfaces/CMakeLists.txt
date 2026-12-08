@@ -8,6 +8,7 @@ find_package(geometry_msgs REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   "action/Inspection.action"
   "srv/RobotStatus.srv"
+  "srv/DockStation.srv"
   DEPENDENCIES geometry_msgs
 )
 
