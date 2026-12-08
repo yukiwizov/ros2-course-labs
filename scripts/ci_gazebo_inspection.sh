@@ -109,7 +109,7 @@ grep -q 'accepting_tasks=True' "$OUT/status_enabled.txt"
 
 echo '[4/5] Running three real Nav2 station visits, LaserScan inspections and return-to-start'
 timeout --signal=INT --kill-after=10s 360s ros2 run inspection_robot inspection_cli submit \
-  --stations "A:-2.5,-0.5,0.0;B:-2.0,-0.5,0.0;C:-1.5,-0.5,0.0" \
+  --stations "A:-1.5,-1.5,1.5707963;B:-1.5,-0.5,1.5707963;C:-1.5,0.5,1.5707963" \
   --ros-args -p use_sim_time:=true >"$OUT/inspection_success.log" 2>&1
 grep -q 'All checks passed' "$OUT/inspection_success.log"
 grep -q 'A: Inspection passed' "$OUT/inspection_success.log"
