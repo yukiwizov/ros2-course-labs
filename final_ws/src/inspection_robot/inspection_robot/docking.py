@@ -254,8 +254,9 @@ class VisualDockingNode(Node):
             self._publish_stop()
 
     def destroy_node(self):
-        self._publish_stop()
-        super().destroy_node()
+        if rclpy.ok():
+            self._publish_stop()
+        return super().destroy_node()
 
 
 def main(args=None):
