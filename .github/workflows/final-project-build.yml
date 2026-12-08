@@ -52,4 +52,4 @@ jobs:
           ros2 interface show inspection_interfaces/srv/RobotStatus
           ros2 interface show inspection_interfaces/srv/DockStation
           ros2 pkg executables inspection_robot
-          PYTHONPATH=final_ws/src/inspection_robot python3 scripts/smoke_test_inspection_cli.py
+          PYTHONPATH="final_ws/src/inspection_robot:${PYTHONPATH:-}" python3 scripts/smoke_test_inspection_cli.py
