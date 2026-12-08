@@ -39,6 +39,8 @@ jobs:
           for script in scripts/*.sh; do
             bash -n "$script"
           done
+      - name: Install packaging validation dependency
+        run: python -m pip install pyyaml
       - name: Smoke-test final-project submission archive
         run: |
           python scripts/package_submission.py --student-id 23333 --name ykkkk \
