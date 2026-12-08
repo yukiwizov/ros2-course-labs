@@ -14,6 +14,7 @@ from rclpy.action import ActionClient
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile, QoSReliabilityPolicy
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
@@ -56,10 +57,17 @@ class InspectionScheduler(Node):
 
         self.station_pub = self.create_publisher(
             String, str(self.get_parameter('station_topic').value), 10)
+        amcl_pose_qos = QoSProfile(
+            history=QoSHistoryPolicy.KEEP_LAST,
+            depth=1,
+            reliability=QoSReliabilityPolicy.RELIABLE,
+            durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+        )
         self.create_subscription(
             PoseWithCovarianceStamped,
             str(self.get_parameter('amcl_pose_topic').value),
-            self._amcl_callback, 10, callback_group=self._callback_group)
+            self._amcl_callback, amcl_pose_qos,
+            callback_group=self._callback_group)
         self.create_subscription(
             String, str(self.get_parameter('station_ack_topic').value),
             self._station_ack_callback,
