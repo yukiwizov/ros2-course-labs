@@ -38,6 +38,7 @@ jobs:
           path: /tmp/mapping_artifacts
       - name: Install Gazebo, TurtleBot3, Nav2 and inspection dependencies
         run: |
+          export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y python3-colcon-common-extensions python3-yaml python3-pil \
             ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo \
