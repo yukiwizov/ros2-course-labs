@@ -2,7 +2,7 @@
 <package format="3">
   <name>inspection_robot</name>
   <version>0.1.0</version>
-  <description>Task scheduler, station inspection node and CLI for the autonomous inspection robot.</description>
+  <description>Task scheduler, vision docking, station inspection node and CLI for the autonomous inspection robot.</description>
   <maintainer email="maintainer@example.com">ROS 2 Course Labs</maintainer>
   <license>Apache-2.0</license>
   <buildtool_depend>ament_python</buildtool_depend>
@@ -13,6 +13,8 @@
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
+  <exec_depend>cv_bridge</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <depend>inspection_interfaces</depend>
