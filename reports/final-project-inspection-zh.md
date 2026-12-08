@@ -19,8 +19,8 @@
 
 系统由两个 ROS 2 功能包组成：
 
-1. `inspection_interfaces)：定义巡检 Action 和机器人状态 Service。
-2. `inspection_robot)：包含调度节点、独立工位任务节点、统一 CLI 客户端和 launch 文件。
+1. `inspection_interfaces`：定义巡检 Action 和机器人状态 Service。
+2. `inspection_robot`：包含调度节点、独立工位任务节点、统一 CLI 客户端和 launch 文件。
 
 ### 2.1 节点与通信关系
 
