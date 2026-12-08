@@ -31,7 +31,7 @@ jobs:
           apt-get update
           apt-get install -y python3-colcon-common-extensions ros-humble-nav2-msgs \
             ros-humble-geometry-msgs ros-humble-sensor-msgs ros-humble-std-srvs \
-            ros-humble-action-msgs ros-humble-launch-ros ros-humble-cv-bridge \
+            ros-humble-action-msgs ros-humble-launch-ros ros-humble-cv-bridge ros-humble-rclpy \
             ros-humble-rosidl-default-generators ros-humble-rosidl-default-runtime python3-opencv
       - name: Build final_ws packages
         run: |
@@ -43,6 +43,7 @@ jobs:
           source /opt/ros/humble/setup.bash
           source /tmp/final-project-install/setup.bash
           python3 -m compileall -q final_ws/src/inspection_robot
+          bash -n scripts/ci_gazebo_inspection.sh
           python3 -c 'import xml.etree.ElementTree as ET; ET.parse("final_ws/worlds/turtlebot3_docking.world")'
           ros2 interface show inspection_interfaces/action/Inspection
           ros2 interface show inspection_interfaces/srv/RobotStatus
