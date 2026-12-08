@@ -7,6 +7,7 @@ import sys
 
 import rclpy
 from geometry_msgs.msg import PoseStamped
+from action_msgs.srv import CancelGoal
 from rclpy.action import ActionClient
 from rclpy.node import Node
 
@@ -53,6 +54,8 @@ class InspectionCLI(Node):
         super().__init__('inspection_cli')
         self.action_client = ActionClient(self, Inspection, '/inspection')
         self.status_client = self.create_client(RobotStatus, '/inspection/status')
+        self.cancel_client = self.create_client(
+            CancelGoal, '/inspection/_action/cancel_goal')
 
     def wait_future(self, future, timeout=10.0):
         import time
@@ -75,12 +78,19 @@ class InspectionCLI(Node):
         return 0 if response.success else 1
 
     def cancel(self):
-        if not self.action_client.wait_for_server(timeout_sec=5.0):
-            raise RuntimeError('Inspection action server is unavailable.')
-        future = self.action_client.cancel_all_goals_async()
-        response = self.wait_future(future)
-        print(f'Cancel request sent; response={response}')
-        return 0
+        if not self.cancel_client.wait_for_service(timeout_sec=5.0):
+            raise RuntimeError('Inspection action cancel service is unavailable.')
+        request = CancelGoal.Request()
+        # An all-zero UUID and zero timestamp request cancellation of all goals
+        # on this action server, using the standard ROS 2 action protocol.
+        request.goal_info.goal_id.uuid = [0] * 16
+        request.goal_info.stamp.sec = 0
+        request.goal_info.stamp.nanosec = 0
+        response = self.wait_future(self.cancel_client.call_async(request))
+        canceled = len(response.goals_canceling)
+        print(f'Cancel request completed; goals_canceling={canceled}; '
+              f'return_code={response.return_code}')
+        return 0 if response.return_code == 0 else 1
 
     def submit(self, specification, frame_id):
         names, poses = parse_stations(specification, frame_id)
