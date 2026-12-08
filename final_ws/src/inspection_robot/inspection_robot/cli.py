@@ -46,6 +46,8 @@ def parse_stations(specification, frame_id):
         poses.append(pose)
     if len(names) < 3:
         raise ValueError('At least three inspection stations are required.')
+    if len(set(names)) != len(names):
+        raise ValueError('Station names must be unique within one task.')
     return names, poses
 
 
