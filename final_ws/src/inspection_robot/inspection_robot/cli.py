@@ -142,8 +142,8 @@ def build_parser():
 
 
 def main(args=None):
-    parsed = build_parser().parse_args(args)
-    rclpy.init(args=args)
+    parsed, ros_args = build_parser().parse_known_args(args)
+    rclpy.init(args=ros_args)
     node = InspectionCLI()
     try:
         if parsed.command == 'submit':
