@@ -101,7 +101,14 @@ class VisualDockingNode(Node):
                 candidates.append((area, rect))
             detection = None
             if candidates:
-                marker_area, rect = max(candidates, key=lambda item: item[0])
+                image_area = float(frame.shape[0] * frame.shape[1])
+                target_area = float(self.get_parameter('target_area_fraction').value)
+                # Several pads can be visible at once. Select the candidate whose
+                # apparent size best matches the expected docking distance, rather
+                # than blindly following the nearest/previous station marker.
+                marker_area, rect = min(
+                    candidates,
+                    key=lambda item: abs(item[0] / image_area - target_area))
                 (cx, cy), (rw, rh), angle = rect
                 if rw < rh:
                     angle += 90.0
@@ -112,7 +119,7 @@ class VisualDockingNode(Node):
                 detection = {
                     'lateral': (float(cx) - frame.shape[1] / 2.0)
                                / max(1.0, frame.shape[1] / 2.0),
-                    'area': float(marker_area) / float(frame.shape[0] * frame.shape[1]),
+                    'area': float(marker_area) / image_area,
                     'angle_deg': float(angle),
                 }
             with self._lock:
