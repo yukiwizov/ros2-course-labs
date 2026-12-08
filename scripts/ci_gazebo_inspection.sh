@@ -83,6 +83,10 @@ if [[ "$ready" != true ]]; then
   exit 1
 fi
 ros2 run inspection_robot inspection_cli status query >"$OUT/status_before.txt"
+ros2 run inspection_robot inspection_cli status disable >"$OUT/status_disabled.txt"
+grep -q 'accepting_tasks=False' "$OUT/status_disabled.txt"
+ros2 run inspection_robot inspection_cli status enable >"$OUT/status_enabled.txt"
+grep -q 'accepting_tasks=True' "$OUT/status_enabled.txt"
 
 echo '[4/5] Running three real Nav2 station visits, LaserScan inspections and return-to-start'
 timeout --signal=INT --kill-after=10s 360s ros2 run inspection_robot inspection_cli submit \
@@ -118,6 +122,18 @@ if [[ "$cancel_ready" != true ]]; then
   exit 1
 fi
 sleep 0.5
+set +e
+ros2 run inspection_robot inspection_cli submit \
+  --stations "RejectedA:-1.25,-0.5,0.0;RejectedB:-1.0,-0.5,0.0;RejectedC:-1.5,-0.5,0.0" \
+  --ros-args -p use_sim_time:=true >"$OUT/concurrent_rejection.log" 2>&1
+REJECT_STATUS=$?
+set -e
+if [[ "$REJECT_STATUS" -ne 2 ]]; then
+  echo "Second concurrent task was not rejected (exit=$REJECT_STATUS)." >&2
+  cat "$OUT/concurrent_rejection.log"
+  exit 1
+fi
+grep -q 'Inspection task rejected' "$OUT/concurrent_rejection.log"
 ros2 run inspection_robot inspection_cli cancel >"$OUT/cancel_request.log" 2>&1
 set +e
 wait "$CLIENT_PID"
