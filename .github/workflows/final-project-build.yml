@@ -1,0 +1,48 @@
+name: Final project ROS 2 build
+on:
+  push:
+    branches: [final-project]
+    paths:
+      - 'final_ws/**'
+      - '.github/workflows/final-project-build.yml'
+  pull_request:
+    branches: [final-project]
+    paths:
+      - 'final_ws/**'
+      - '.github/workflows/final-project-build.yml'
+permissions:
+  contents: read
+concurrency:
+  group: final-project-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    container:
+      image: ros:humble-ros-base-jammy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3-colcon-common-extensions ros-humble-nav2-msgs \
+            ros-humble-geometry-msgs ros-humble-sensor-msgs ros-humble-std-srvs \
+            ros-humble-action-msgs ros-humble-rosidl-default-generators \
+            ros-humble-rosidl-default-runtime
+      - name: Build final_ws packages
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon build --base-paths final_ws/src/inspection_interfaces final_ws/src/inspection_robot \
+            --build-base /tmp/final-project-build --install-base /tmp/final-project-install
+      - name: Validate Python syntax and generated interfaces
+        run: |
+          source /opt/ros/humble/setup.bash
+          source /tmp/final-project-install/setup.bash
+          python3 -m compileall -q final_ws/src/inspection_robot
+          ros2 interface show inspection_interfaces/action/Inspection
+          ros2 interface show inspection_interfaces/srv/RobotStatus
+          ros2 pkg executables inspection_robot
