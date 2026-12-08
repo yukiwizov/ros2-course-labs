@@ -31,8 +31,8 @@ jobs:
           apt-get update
           apt-get install -y python3-colcon-common-extensions ros-humble-nav2-msgs \
             ros-humble-geometry-msgs ros-humble-sensor-msgs ros-humble-std-srvs \
-            ros-humble-action-msgs ros-humble-rosidl-default-generators \
-            ros-humble-rosidl-default-runtime
+            ros-humble-action-msgs ros-humble-launch-ros \
+            ros-humble-rosidl-default-generators ros-humble-rosidl-default-runtime
       - name: Build final_ws packages
         run: |
           source /opt/ros/humble/setup.bash
@@ -46,3 +46,4 @@ jobs:
           ros2 interface show inspection_interfaces/action/Inspection
           ros2 interface show inspection_interfaces/srv/RobotStatus
           ros2 pkg executables inspection_robot
+          PYTHONPATH=final_ws/src/inspection_robot python3 scripts/smoke_test_inspection_cli.py
