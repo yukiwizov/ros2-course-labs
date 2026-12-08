@@ -50,7 +50,7 @@ ros2 service list 2>/dev/null | grep -qx '/spawn_entity'
 setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
 RSP_PID=$!
 sleep 3
-setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_SHARE/models/turtlebot3_waffle_pi/model.sdf" -x -2.0 -y -0.5 -z 0.01 >"$OUT/spawn.log" 2>&1 &
+setsid ros2 run gazebo_ros spawn_entity.py -entity waffle_pi -file "$MODEL_SHARE/models/turtlebot3_waffle_pi/model.sdf" -x -2.0 -y -0.5 -z 0.01 >"$OUT/spawn.log" 2>&1 &
 SPAWN_PID=$!
 for attempt in $(seq 1 45); do
   if ros2 topic type /scan 2>/dev/null | grep -qx 'sensor_msgs/msg/LaserScan'; then break; fi
@@ -114,7 +114,10 @@ grep -q 'All checks passed' "$OUT/inspection_success.log"
 grep -q 'A: Inspection passed' "$OUT/inspection_success.log"
 grep -q 'B: Inspection passed' "$OUT/inspection_success.log"
 grep -q 'C: Inspection passed' "$OUT/inspection_success.log"
-grep -q '\[DOCK\] success station=A' "$OUT/inspection_scheduler.log" || grep -q '\[DOCK\] success station=A' "$OUT/inspection_docking.log" || true
+grep -q '\[DOCK\] success station=A' "$OUT/inspection_scheduler.log"
+grep -q '\[DOCK\] success station=B' "$OUT/inspection_scheduler.log"
+grep -q '\[DOCK\] success station=C' "$OUT/inspection_scheduler.log"
+grep -q '\[DOCK_ERROR\]' "$OUT/inspection_scheduler.log"
 grep -q 'DOCKING' "$OUT/inspection_scheduler.log"
 grep -q 'RETURNING' "$OUT/inspection_scheduler.log"
 grep -q 'task finished' "$OUT/inspection_scheduler.log"
@@ -181,7 +184,7 @@ cp "$OUT/inspection_scheduler.log" "$OUT/docking_error_log.txt"
   echo 'station_A=PASSED'
   echo 'station_B=PASSED'
   echo 'station_C=PASSED'
-  echo 'visual_docking_A_B_C=REQUIRES_RUNTIME_CONFIRMATION'
+  echo 'visual_docking_A_B_C=PASSED'
   echo 'return_to_start=PASSED'
   echo 'external_action_cancel=PASSED'
   echo 'scheduler_recovered_to_idle=PASSED'
