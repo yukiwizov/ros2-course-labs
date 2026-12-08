@@ -340,7 +340,15 @@ class InspectionScheduler(Node):
             goal_handle.abort()
             return result
         finally:
-undefined
+            with self._lock:
+                self._active = False
+                final_state = 'IDLE' if self._enabled else 'DISABLED'
+                previous_state = self._state
+                self._state = final_state
+                accepting = self._enabled
+            self.get_logger().info(
+                f'[STATE] {previous_state} -> {final_state} | task finished; '
+                f'accepting_tasks={accepting}')
 
 
 def main(args=None):
