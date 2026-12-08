@@ -82,6 +82,20 @@ if [[ "$ready" != true ]]; then
   cat "$OUT/inspection_scheduler.log"
   exit 1
 fi
+pose_ready=false
+for attempt in $(seq 1 30); do
+  if ros2 run inspection_robot inspection_cli status query 2>/dev/null \
+    | grep -q 'accepting_tasks=True'; then
+    pose_ready=true
+    break
+  fi
+  sleep 0.5
+done
+if [[ "$pose_ready" != true ]]; then
+  echo 'Scheduler did not receive the AMCL initial pose.' >&2
+  cat "$OUT/inspection_scheduler.log"
+  exit 1
+fi
 ros2 run inspection_robot inspection_cli status query >"$OUT/status_before.txt"
 ros2 run inspection_robot inspection_cli status disable >"$OUT/status_disabled.txt"
 grep -q 'accepting_tasks=False' "$OUT/status_disabled.txt"
