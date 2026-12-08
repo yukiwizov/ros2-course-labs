@@ -107,7 +107,9 @@ sudo apt install -y python3-colcon-common-extensions python3-opencv \
   ros-humble-sensor-msgs ros-humble-std-srvs ros-humble-cv-bridge
 mkdir -p ~/final_ws/src
 # Copy this repository's final_ws/src/* into ~/final_ws/src/
+# Also copy final_ws/maps/* and final_ws/worlds/* into ~/final_ws.
 cd ~/final_ws
+base64 -d maps/course_map.pgm.gz.b64 | gzip -dc > maps/map.pgm
 rosdep install --from-paths src --ignore-src -r -y
 colcon build --symlink-install
 source install/setup.bash
@@ -170,7 +172,7 @@ source /opt/ros/humble/setup.bash
 source ~/final_ws/install/setup.bash
 export TURTLEBOT3_MODEL=waffle_pi
 ros2 launch turtlebot3_navigation2 navigation2.launch.py \
-  use_sim_time:=true map:=$HOME/lab3_ws/map.yaml
+  use_sim_time:=true map:=$HOME/final_ws/maps/course_map.yaml
 ```
 
 Set the robot's initial pose in RViz with **2D Pose Estimate**. Wait for AMCL and
