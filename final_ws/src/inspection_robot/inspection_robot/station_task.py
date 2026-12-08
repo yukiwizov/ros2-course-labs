@@ -16,6 +16,7 @@ class StationTaskNode(Node):
         super().__init__('inspection_station_task')
         self.declare_parameter('scan_topic', '/scan')
         self.declare_parameter('station_topic', '/inspection/current_station')
+        self.declare_parameter('station_ack_topic', '/inspection/active_station')
         self.declare_parameter('service_name', '/inspection/perform')
         self.declare_parameter('scan_timeout', 2.0)
         self.declare_parameter('minimum_valid_samples', 10)
@@ -29,6 +30,8 @@ class StationTaskNode(Node):
         self.create_subscription(
             LaserScan, str(self.get_parameter('scan_topic').value),
             self._scan_callback, 10)
+        self.station_ack_pub = self.create_publisher(
+            String, str(self.get_parameter('station_ack_topic').value), 10)
         self.create_subscription(
             String, str(self.get_parameter('station_topic').value),
             self._station_callback, 10)
@@ -43,6 +46,9 @@ class StationTaskNode(Node):
 
     def _station_callback(self, message):
         self._station = message.data.strip() or 'unnamed'
+        acknowledgement = String()
+        acknowledgement.data = self._station
+        self.station_ack_pub.publish(acknowledgement)
 
     def _inspect_callback(self, _request, response):
         if self._last_scan is None or self._last_scan_time is None:
