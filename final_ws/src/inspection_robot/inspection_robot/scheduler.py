@@ -124,7 +124,9 @@ class InspectionScheduler(Node):
                 response.message = (
                     'Unsupported command. Use query, enable, or disable.')
             response.state = self._state
-            response.accepting_tasks = self._enabled and not self._active
+            response.accepting_tasks = (
+                self._enabled and not self._active
+                and self._initial_pose is not None)
         if previous_state != response.state:
             self.get_logger().info(
                 f'[STATE] {previous_state} -> {response.state} | '
