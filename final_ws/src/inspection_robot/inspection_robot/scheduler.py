@@ -35,6 +35,7 @@ class InspectionScheduler(Node):
         self.declare_parameter('status_service', '/inspection/status')
         self.declare_parameter('station_service', '/inspection/perform')
         self.declare_parameter('station_topic', '/inspection/current_station')
+        self.declare_parameter('station_ack_topic', '/inspection/active_station')
         self.declare_parameter('amcl_pose_topic', '/amcl_pose')
         self.declare_parameter('frame_id', 'map')
         self.declare_parameter('navigation_timeout', 180.0)
@@ -58,7 +59,8 @@ class InspectionScheduler(Node):
             str(self.get_parameter('amcl_pose_topic').value),
             self._amcl_callback, 10, callback_group=self._callback_group)
         self.create_subscription(
-            String, '/inspection/active_station', self._station_ack_callback,
+            String, str(self.get_parameter('station_ack_topic').value),
+            self._station_ack_callback,
             10, callback_group=self._callback_group)
         self.nav_client = ActionClient(
             self, NavigateToPose,
@@ -148,7 +150,9 @@ class InspectionScheduler(Node):
 
     def _goal_callback(self, request):
         count = len(request.station_poses)
-        if count < 3 or len(request.station_names) != count:
+        if (count < 3 or len(request.station_names) != count
+                or len(set(request.station_names)) != count
+                or any(not name.strip() for name in request.station_names)):
             self.get_logger().warning(
                 'Rejected goal: at least three stations with matching names '
                 'and poses are required.')
