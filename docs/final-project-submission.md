@@ -19,17 +19,17 @@
   - Feedback：当前状态、已完成工位数、总工位数、当前工位、执行细节。
   - Result：整体成功标志、任务摘要、逐工位检查/异常结果。
 - `srv/RobotStatus.srv`
-  - Request：`query`、`enable`、`disable)。
+  - Request：`query`、`enable`、`disable`。
   - Response：操作结果、当前状态、是否接受新任务、说明信息。
 
 ### 2.2 机器人包：`inspection_robot`
 
 位置：`final_ws/src/inspection_robot/`
 
-- `scheduler.py)：唯一任务调度与 Action 服务端；通过 Nav2 ActionClient 导航；串行调用工位检查；处理取消、并发拒绝和异常重试；记录状态转移。
+- `scheduler.py`：唯一任务调度与 Action 服务端；通过 Nav2 ActionClient 导航；串行调用工位检查；处理取消、并发拒绝和异常重试；记录状态转移。
 - `station_task.py)：独立工位检查节点，订阅当前工位名称与 `/scan)，通过 `/inspection/perform` 服务检查 LaserScan 新鲜度和有效采样数，返回检查结果。
 - `cli.py)：统一命令行客户端，支持 `submit`、`status query/enable/disable)、`cancel`。
-- `launch/inspection.launch.py)：同时启动调度节点和独立工位任务节点，并启用 Gazebo 仿真时钟。
+- `launch/inspection.launch.py`：同时启动调度节点和独立工位任务节点，并启用 Gazebo 仿真时钟。
 
 ### 2.3 调度策略
 
@@ -73,7 +73,7 @@
 - `scripts/ci_gazebo_inspection.sh`：集成运行入口，输出日志、地图、截图和指标到 `/tmp/inspection_evidence/`。
 - `scripts/smoke_test_inspection_cli.py`：验证工位参数格式、工位数量、坐标有限性和姿态四元数。
 
-**验证边界：** 新增代码已经推送到 `final-project)，但在 GitHub Actions 对应 workflow 完成并取得结果前，不把构建或真实 Gazebo/Nav2 闭环标记为通过。CI 使用的地图 artifact 有保留期限；个人复现仍以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
+**验证边界：** 新增代码已经推送到 `final-project`，但在 GitHub Actions 对应 workflow 完成并取得结果前，不把构建或真实 Gazebo/Nav2 闭环标记为通过。CI 使用的地图 artifact 有保留期限；个人复现仍以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
 
 ## 6. 附加选做（15%）
 
@@ -84,8 +84,8 @@
 最终压缩包按“学号+姓名”命名，至少包含：
 
 1. `final_ws/src/` 整个源码目录（不含 build、install、log）。
-2. 中文实验报告：`reports/final-project-inspection-zh.md)。
-3. 启动说明：`final_ws/README.md)。
+2. 中文实验报告：`reports/final-project-inspection-zh.md`。
+3. 启动说明：`final_ws/README.md`。
 4. 三工位巡检的 Gazebo/RViz 截图、Action feedback/result、状态序列日志。
 5. 取消、并发拒绝、异常恢复和返回起点的验证日志。
 6. 如选择附加选做，包含对应源码、参数/训练记录和验证证据。
