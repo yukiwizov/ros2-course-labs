@@ -84,6 +84,9 @@ class InspectionCLI(Node):
 
     def submit(self, specification, frame_id):
         names, poses = parse_stations(specification, frame_id)
+        stamp = self.get_clock().now().to_msg()
+        for pose in poses:
+            pose.header.stamp = stamp
         if not self.action_client.wait_for_server(timeout_sec=10.0):
             raise RuntimeError('Inspection action server is unavailable.')
         goal = Inspection.Goal()
