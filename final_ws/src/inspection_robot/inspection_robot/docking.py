@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Low-speed visual servoing for yellow station markers.
+
+The controller uses the yellow marker centroid, apparent area and rectangle
+orientation. It deliberately runs only after Nav2 has completed its goal.
+"""
+import math
+import threading
+import time
+
+import cv2
+import numpy as np
+import rclpy
+from cv_bridge import CvBridge
+from geometry_msgs.msg import Twist
+from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
+from sensor_msgs.msg import Image, LaserScan
+from std_msgs.msg import String
+
+from inspection_interfaces.srv import DockStation
+
+
+class VisualDockingNode(Node):
+    def __init__(self):
+        super().__init__('inspection_visual_docking')
+        self.declare_parameter('image_topic', '/camera/image_raw')
+        self.declare_parameter('scan_topic', '/scan')
+        self.declare_parameter('cmd_vel_topic', '/cmd_vel')
+        self.declare_parameter('dock_service', '/inspection/dock')
+        self.declare_parameter('cancel_topic', '/inspection/docking/cancel')
+        self.declare_parameter('target_area_fraction', 0.10)
+        self.declare_parameter('area_tolerance', 0.012)
+        self.declare_parameter('lateral_tolerance', 0.035)
+        self.declare_parameter('angle_tolerance_deg', 4.0)
+        self.declare_parameter('stable_frames', 8)
+        self.declare_parameter('max_duration', 25.0)
+        self.declare_parameter('camera_timeout', 1.0)
+        self.declare_parameter('kp_lateral', 0.65)
+        self.declare_parameter('kp_angle', 0.9)
+        self.declare_parameter('kp_area', 0.32)
+        self.declare_parameter('max_linear_speed', 0.055)
+        self.declare_parameter('max_angular_speed', 0.30)
+        self.declare_parameter('minimum_obstacle_distance', 0.20)
+
+        self.bridge = CvBridge()
+        self._lock = threading.RLock()
+        self._latest_detection = None
+        self._latest_image_time = None
+        self._front_obstacle = float('inf')
+        self._cancel_requested = threading.Event()
+        self._service_group = ReentrantCallbackGroup()
+        self._sensor_group = ReentrantCallbackGroup()
+        self.cmd_pub = self.create_publisher(
+            Twist, str(self.get_parameter('cmd_vel_topic').value), 10)
+        self.create_subscription(
+            Image, str(self.get_parameter('image_topic').value),
+            self._image_callback, 2, callback_group=self._sensor_group)
+        self.create_subscription(
+            LaserScan, str(self.get_parameter('scan_topic').value),
+            self._scan_callback, 10, callback_group=self._sensor_group)
+        self.create_subscription(
+            String, str(self.get_parameter('cancel_topic').value),
+            self._cancel_callback, 10, callback_group=self._sensor_group)
+        self.create_service(
+            DockStation, str(self.get_parameter('dock_service').value),
+            self._dock_callback, callback_group=self._service_group)
+        self.get_logger().info(
+            'Visual docking ready; waiting for camera frames and yellow markers.')
+
+    def _image_callback(self, message):
+        try:
+            frame = self.bridge.imgmsg_to_cv2(message, desired_encoding='bgr8')
+            hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+            # Yellow floor tape/paint under ordinary Gazebo lighting.
+            mask = cv2.inRange(
+                hsv, np.array([18, 90, 90], dtype=np.uint8),
+                np.array([38, 255, 255], dtype=np.uint8))
+            kernel = np.ones((5, 5), np.uint8)
+            mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+            mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+            contours, _ = cv2.findContours(
+                mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            candidates = []
+            for contour in contours:
+                area = cv2.contourArea(contour)
+                if area < 120.0:
+                    continue
+                rect = cv2.minAreaRect(contour)
+                width, height = rect[1]
+                if min(width, height) < 4.0:
+                    continue
+                ratio = max(width, height) / max(1.0, min(width, height))
+                if ratio < 1.15 or ratio > 4.5:
+                    continue
+                candidates.append((area, rect))
+            detection = None
+            if candidates:
+                _, rect = max(candidates, key=lambda item: item[0])
+                (cx, cy), (rw, rh), angle = rect
+                if rw < rh:
+                    angle += 90.0
+                while angle > 90.0:
+                    angle -= 180.0
+                while angle < -90.0:
+                    angle += 180.0
+                detection = {
+                    'lateral': (float(cx) - frame.shape[1] / 2.0)
+                               / max(1.0, frame.shape[1] / 2.0),
+                    'area': float(cv2.contourArea(max(
+                        contours, key=cv2.contourArea))) /
+                            float(frame.shape[0] * frame.shape[1]),
+                    'angle_deg': float(angle),
+                }
+            with self._lock:
+                self._latest_detection = detection
+                self._latest_image_time = time.monotonic()
+        except Exception as exc:
+            self.get_logger().warning(f'Camera frame conversion failed: {exc}')
+
+    def _scan_callback(self, message):
+        front = []
+        for index, distance in enumerate(message.ranges):
+            angle = message.angle_min + index * message.angle_increment
+            if abs(angle) <= 0.45 and math.isfinite(distance):
+                if message.range_min <= distance <= message.range_max:
+                    front.append(float(distance))
+        with self._lock:
+            self._front_obstacle = min(front) if front else float('inf')
+
+    def _cancel_callback(self, _message):
+        self._cancel_requested.set()
+        self._publish_stop()
+
+    def _publish_stop(self):
+        self.cmd_pub.publish(Twist())
+
+    @staticmethod
+    def _clamp(value, limit):
+        return max(-limit, min(limit, value))
+
+    def _dock_callback(self, request, response):
+        station = request.station_name.strip() or 'unnamed'
+        self._cancel_requested.clear()
+        target_area = float(self.get_parameter('target_area_fraction').value)
+        area_tol = float(self.get_parameter('area_tolerance').value)
+        lateral_tol = float(self.get_parameter('lateral_tolerance').value)
+        angle_tol = float(self.get_parameter('angle_tolerance_deg').value)
+        stable_required = int(self.get_parameter('stable_frames').value)
+        timeout = float(self.get_parameter('max_duration').value)
+        camera_timeout = float(self.get_parameter('camera_timeout').value)
+        kp_x = float(self.get_parameter('kp_lateral').value)
+        kp_a = float(self.get_parameter('kp_angle').value)
+        kp_area = float(self.get_parameter('kp_area').value)
+        max_v = float(self.get_parameter('max_linear_speed').value)
+        max_w = float(self.get_parameter('max_angular_speed').value)
+        min_obstacle = float(self.get_parameter('minimum_obstacle_distance').value)
+
+        started = time.monotonic()
+        stable_count = 0
+        iterations = 0
+        last_errors = (float('inf'), float('inf'), float('inf'))
+        self.get_logger().info(f'[DOCK] start station={station}')
+        try:
+            while time.monotonic() - started < timeout:
+                if self._cancel_requested.is_set():
+                    response.message = f'Docking canceled at {station}.'
+                    return response
+                with self._lock:
+                    detection = self._latest_detection
+                    image_time = self._latest_image_time
+                    obstacle = self._front_obstacle
+                if image_time is None or time.monotonic() - image_time > camera_timeout:
+                    self._publish_stop()
+                    stable_count = 0
+                    time.sleep(0.1)
+                    continue
+                if obstacle < min_obstacle:
+                    self._publish_stop()
+                    response.message = (
+                        f'Docking safety stop at {station}: obstacle '
+                        f'{obstacle:.3f} m is closer than {min_obstacle:.3f} m.')
+                    return response
+                if detection is None:
+                    self._publish_stop()
+                    stable_count = 0
+                    time.sleep(0.1)
+                    continue
+
+                lateral = detection['lateral']
+                area_error = target_area - detection['area']
+                angle_deg = detection['angle_deg']
+                last_errors = (lateral, area_error, angle_deg)
+                iterations += 1
+                aligned = (
+                    abs(lateral) <= lateral_tol
+                    and abs(area_error) <= area_tol
+                    and abs(angle_deg) <= angle_tol)
+                if aligned:
+                    stable_count += 1
+                    self._publish_stop()
+                else:
+                    stable_count = 0
+                    linear = self._clamp(kp_area * area_error, max_v)
+                    angular = self._clamp(
+                        -kp_x * lateral - kp_a * math.radians(angle_deg), max_w)
+                    command = Twist()
+                    command.linear.x = linear
+                    command.angular.z = angular
+                    self.cmd_pub.publish(command)
+
+                self.get_logger().info(
+                    f'[DOCK_ERROR] station={station} iteration={iterations} '
+                    f'lateral={lateral:.4f} area_error={area_error:.4f} '
+                    f'angle_deg={angle_deg:.2f} stable={stable_count}')
+                if stable_count >= stable_required:
+                    self._publish_stop()
+                    response.success = True
+                    response.lateral_error = float(lateral)
+                    response.area_error = float(area_error)
+                    response.angle_error_deg = float(angle_deg)
+                    response.iterations = iterations
+                    response.message = (
+                        f'Docking aligned at {station}: stable for '
+                        f'{stable_required} frames.')
+                    self.get_logger().info(
+                        f'[DOCK] success station={station} iterations={iterations}')
+                    return response
+                time.sleep(0.10)
+
+            response.message = (
+                f'Docking timed out at {station}; last errors: '
+                f'lateral={last_errors[0]:.4f}, area={last_errors[1]:.4f}, '
+                f'angle={last_errors[2]:.2f} deg.')
+            return response
+        finally:
+            self._publish_stop()
+
+    def destroy_node(self):
+        self._publish_stop()
+        super().destroy_node()
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = VisualDockingNode()
+    executor = MultiThreadedExecutor(num_threads=3)
+    executor.add_node(node)
+    try:
+        executor.spin()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
