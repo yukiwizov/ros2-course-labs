@@ -18,7 +18,7 @@ from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
 from inspection_interfaces.action import Inspection
-from inspection_interfaces.srv import RobotStatus
+from inspection_interfaces.srv import DockStation, RobotStatus
 
 
 class TaskCanceled(Exception):
@@ -34,6 +34,8 @@ class InspectionScheduler(Node):
         self.declare_parameter('inspection_action', '/inspection')
         self.declare_parameter('status_service', '/inspection/status')
         self.declare_parameter('station_service', '/inspection/perform')
+        self.declare_parameter('docking_service', '/inspection/dock')
+        self.declare_parameter('docking_cancel_topic', '/inspection/docking/cancel')
         self.declare_parameter('station_topic', '/inspection/current_station')
         self.declare_parameter('station_ack_topic', '/inspection/active_station')
         self.declare_parameter('amcl_pose_topic', '/amcl_pose')
@@ -69,6 +71,11 @@ class InspectionScheduler(Node):
         self.station_client = self.create_client(
             Trigger, str(self.get_parameter('station_service').value),
             callback_group=self._callback_group)
+        self.docking_client = self.create_client(
+            DockStation, str(self.get_parameter('docking_service').value),
+            callback_group=self._callback_group)
+        self.docking_cancel_pub = self.create_publisher(
+            String, str(self.get_parameter('docking_cancel_topic').value), 10)
         self.status_server = self.create_service(
             RobotStatus, str(self.get_parameter('status_service').value),
             self._status_callback, callback_group=self._callback_group)
@@ -232,6 +239,30 @@ class InspectionScheduler(Node):
         wrapped = result_future.result()
         return wrapped is not None and wrapped.status == GoalStatus.STATUS_SUCCEEDED
 
+    def _dock(self, station_name, goal_handle):
+        deadline = time.monotonic() + 10.0
+        while not self.docking_client.wait_for_service(timeout_sec=0.25):
+            if goal_handle.is_cancel_requested:
+                self.docking_cancel_pub.publish(String(data='cancel'))
+                raise TaskCanceled()
+            if time.monotonic() >= deadline:
+                return False, 'Visual docking service is not ready.'
+        request = DockStation.Request()
+        request.station_name = station_name
+        future = self.docking_client.call_async(request)
+        response = self._wait_future(future, 35.0, goal_handle)
+        if response is None:
+            self.docking_cancel_pub.publish(String(data='cancel'))
+            if goal_handle.is_cancel_requested:
+                raise TaskCanceled()
+            return False, 'Visual docking service timed out.'
+        detail = (
+            f'{response.message} lateral={response.lateral_error:.4f}, '
+            f'area_error={response.area_error:.4f}, '
+            f'angle={response.angle_error_deg:.2f} deg, '
+            f'iterations={response.iterations}.')
+        return bool(response.success), detail
+
     def _inspect(self, station_name, goal_handle):
         timeout = float(self.get_parameter('station_timeout').value)
         deadline = time.monotonic() + 8.0
@@ -307,6 +338,35 @@ class InspectionScheduler(Node):
                             break
                     if not recovered:
                         message = f'{name}: skipped after navigation failure.'
+                        failures.append(message)
+                        results.append(message)
+                        self._publish_feedback(
+                            goal_handle, 'RECOVERING', index + 1, total, name,
+                            message)
+                        continue
+
+                # Nav2 has stopped at the pre-docking pose. Only the visual
+                # servo now owns /cmd_vel; inspection is gated on stable alignment.
+                self._transition('DOCKING', f'Aligning with yellow marker at {name}.')
+                self._publish_feedback(
+                    goal_handle, 'DOCKING', index, total, name,
+                    f'Visual alignment with yellow station marker at {name}.')
+                docked, dock_message = self._dock(name, goal_handle)
+                if not docked:
+                    self._transition('RECOVERING', f'Docking failed at {name}.')
+                    attempts = int(self.get_parameter('recovery_attempts').value)
+                    for attempt in range(max(0, attempts)):
+                        if goal_handle.is_cancel_requested:
+                            raise TaskCanceled()
+                        self.get_logger().warning(
+                            f'Retrying visual docking at {name}, attempt {attempt + 1}.')
+                        docked, dock_message = self._dock(name, goal_handle)
+                        if docked:
+                            self._transition(
+                                'DOCKING', f'Visual docking recovered at {name}.')
+                            break
+                    if not docked:
+                        message = f'{name}: inspection skipped because docking failed. {dock_message}'
                         failures.append(message)
                         results.append(message)
                         self._publish_feedback(
