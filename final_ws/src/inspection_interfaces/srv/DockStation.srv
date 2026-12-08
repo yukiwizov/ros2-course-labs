@@ -1,0 +1,10 @@
+# DockStation.srv
+# Request: align the robot with the named yellow floor marker.
+string station_name
+---
+bool success
+float32 lateral_error
+float32 area_error
+float32 angle_error_deg
+uint32 iterations
+string message
