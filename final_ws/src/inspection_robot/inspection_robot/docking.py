@@ -97,7 +97,7 @@ class VisualDockingNode(Node):
                 candidates.append((area, rect))
             detection = None
             if candidates:
-                _, rect = max(candidates, key=lambda item: item[0])
+                marker_area, rect = max(candidates, key=lambda item: item[0])
                 (cx, cy), (rw, rh), angle = rect
                 if rw < rh:
                     angle += 90.0
@@ -108,9 +108,7 @@ class VisualDockingNode(Node):
                 detection = {
                     'lateral': (float(cx) - frame.shape[1] / 2.0)
                                / max(1.0, frame.shape[1] / 2.0),
-                    'area': float(cv2.contourArea(max(
-                        contours, key=cv2.contourArea))) /
-                            float(frame.shape[0] * frame.shape[1]),
+                    'area': float(marker_area) / float(frame.shape[0] * frame.shape[1]),
                     'angle_deg': float(angle),
                 }
             with self._lock:
