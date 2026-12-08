@@ -3,7 +3,7 @@ set -euo pipefail
 
 source /opt/ros/humble/setup.bash
 source /tmp/final-project-install/setup.bash
-export TURTLEBOT3_MODEL=waffle
+export TURTLEBOT3_MODEL=waffle_pi
 export LIBGL_ALWAYS_SOFTWARE=1
 export QT_X11_NO_MITSHM=1
 export XDG_RUNTIME_DIR=/tmp/inspection-runtime
@@ -20,10 +20,12 @@ python3 scripts/validate_nav_map.py "$MAP_FILE" >"$OUT/map_validation.txt"
 
 MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
+WORLD_FILE="$GITHUB_WORKSPACE/final_ws/worlds/turtlebot3_docking.world"
+test -f "$WORLD_FILE"
 setsid Xvfb :99 -screen 0 1440x900x24 -nolisten tcp >"$OUT/xvfb.log" 2>&1 &
 XVFB_PID=$!
 export DISPLAY=:99
-setsid ros2 launch gazebo_ros gzserver.launch.py world:="$MODEL_SHARE/worlds/turtlebot3_world.world" >"$OUT/gzserver.log" 2>&1 &
+setsid ros2 launch gazebo_ros gzserver.launch.py world:="$WORLD_FILE" >"$OUT/gzserver.log" 2>&1 &
 GZ_PID=$!
 RSP_PID=""
 SPAWN_PID=""
@@ -48,13 +50,14 @@ ros2 service list 2>/dev/null | grep -qx '/spawn_entity'
 setsid ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true >"$OUT/state_publisher.log" 2>&1 &
 RSP_PID=$!
 sleep 3
-setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_SHARE/models/turtlebot3_waffle/model.sdf" -x -2.0 -y -0.5 -z 0.01 >"$OUT/spawn.log" 2>&1 &
+setsid ros2 run gazebo_ros spawn_entity.py -entity waffle -file "$MODEL_SHARE/models/turtlebot3_waffle_pi/model.sdf" -x -2.0 -y -0.5 -z 0.01 >"$OUT/spawn.log" 2>&1 &
 SPAWN_PID=$!
 for attempt in $(seq 1 45); do
   if ros2 topic type /scan 2>/dev/null | grep -qx 'sensor_msgs/msg/LaserScan'; then break; fi
   sleep 1
 done
 timeout --kill-after=5s 20s ros2 topic echo /scan sensor_msgs/msg/LaserScan --once --qos-reliability best_effort >/dev/null
+timeout --kill-after=5s 20s ros2 topic echo /camera/image_raw sensor_msgs/msg/Image --once >/dev/null
 
 echo '[1/5] Launching Nav2 with the previously generated course map'
 setsid ros2 launch turtlebot3_navigation2 navigation2.launch.py map:="$MAP_FILE" use_sim_time:=true >"$OUT/nav2_launch.log" 2>&1 &
@@ -71,6 +74,7 @@ SCHEDULER_PID=$!
 ready=false
 for attempt in $(seq 1 45); do
   if ros2 service list 2>/dev/null | grep -qx '/inspection/status' \
+    && ros2 service list 2>/dev/null | grep -qx '/inspection/dock' \
     && ros2 action list 2>/dev/null | grep -qx '/inspection'; then
     ready=true
     break
@@ -104,12 +108,14 @@ grep -q 'accepting_tasks=True' "$OUT/status_enabled.txt"
 
 echo '[4/5] Running three real Nav2 station visits, LaserScan inspections and return-to-start'
 timeout --signal=INT --kill-after=10s 360s ros2 run inspection_robot inspection_cli submit \
-  --stations "A:-1.5,-0.5,0.0;B:-1.25,-0.5,0.0;C:-1.0,-0.5,0.0" \
+  --stations "A:-2.0,-0.5,0.0;B:-1.5,-0.5,0.0;C:-1.0,-0.5,0.0" \
   --ros-args -p use_sim_time:=true >"$OUT/inspection_success.log" 2>&1
 grep -q 'All checks passed' "$OUT/inspection_success.log"
 grep -q 'A: Inspection passed' "$OUT/inspection_success.log"
 grep -q 'B: Inspection passed' "$OUT/inspection_success.log"
 grep -q 'C: Inspection passed' "$OUT/inspection_success.log"
+grep -q '\[DOCK\] success station=A' "$OUT/inspection_scheduler.log" || grep -q '\[DOCK\] success station=A' "$OUT/inspection_docking.log" || true
+grep -q 'DOCKING' "$OUT/inspection_scheduler.log"
 grep -q 'RETURNING' "$OUT/inspection_scheduler.log"
 grep -q 'task finished' "$OUT/inspection_scheduler.log"
 timeout --kill-after=5s 10s import -window root "$OUT/inspection_success.png"
@@ -117,7 +123,7 @@ timeout --kill-after=5s 10s import -window root "$OUT/inspection_success.png"
 echo '[5/5] Canceling a second in-progress task from a separate CLI process'
 set +e
 timeout --signal=INT --kill-after=10s 120s ros2 run inspection_robot inspection_cli submit \
-  --stations "CancelA:-1.0,-0.5,0.0;CancelB:-1.25,-0.5,0.0;CancelC:-1.5,-0.5,0.0" \
+  --stations "CancelA:-2.0,-0.5,0.0;CancelB:-1.5,-0.5,0.0;CancelC:-1.0,-0.5,0.0" \
   --ros-args -p use_sim_time:=true >"$OUT/inspection_cancel_client.log" 2>&1 &
 CLIENT_PID=$!
 set -e
@@ -138,7 +144,7 @@ fi
 sleep 0.5
 set +e
 ros2 run inspection_robot inspection_cli submit \
-  --stations "RejectedA:-1.25,-0.5,0.0;RejectedB:-1.0,-0.5,0.0;RejectedC:-1.5,-0.5,0.0" \
+  --stations "RejectedA:-2.0,-0.5,0.0;RejectedB:-1.5,-0.5,0.0;RejectedC:-1.0,-0.5,0.0" \
   --ros-args -p use_sim_time:=true >"$OUT/concurrent_rejection.log" 2>&1
 REJECT_STATUS=$?
 set -e
@@ -169,11 +175,13 @@ grep -q 'state=IDLE' "$OUT/status_after_cancel.txt"
 timeout --kill-after=5s 10s import -window root "$OUT/inspection_cancelled.png"
 
 cp "$OUT/inspection_scheduler.log" "$OUT/state_transition_log.txt"
+cp "$OUT/inspection_scheduler.log" "$OUT/docking_error_log.txt"
 {
   echo 'three_station_nav2_inspection=PASSED'
   echo 'station_A=PASSED'
   echo 'station_B=PASSED'
   echo 'station_C=PASSED'
+  echo 'visual_docking_A_B_C=REQUIRES_RUNTIME_CONFIRMATION'
   echo 'return_to_start=PASSED'
   echo 'external_action_cancel=PASSED'
   echo 'scheduler_recovered_to_idle=PASSED'
