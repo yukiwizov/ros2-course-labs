@@ -228,6 +228,33 @@ measurements; tune them against the actual camera image and marker scale. Save
 the `[DOCK_ERROR]` log sequence and compare the robot's final AMCL pose across
 repeated docking trials and after manually moving the robot away from the marker.
 
+## Repeatability and displacement recovery test
+
+After the three-station scheduler task has returned and the scheduler is idle,
+run the standalone evaluator. It sends Nav2 goals to the same pre-docking pose
+three times, calls the same `/inspection/dock` service, records AMCL poses, and
+saves camera frames immediately before and after each docking. It then applies a
+short, low-speed rotate-and-creep disturbance through `/cmd_vel`, navigates back
+to the same pre-docking pose, docks again, and records the recovery result.
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/final_ws/install/setup.bash
+/usr/bin/python3 scripts/evaluate_docking_repeatability.py \
+  --station A --x -1.5 --y -1.5 --yaw 1.5707963 \
+  --staging-x -2.0 --staging-y -0.5 --staging-yaw 0.0 \
+  --trials 3 --output-dir /tmp/docking_repeatability
+```
+
+The evaluator writes `docking_repeatability.csv`, a metrics text file, and
+before/after camera PNGs. The default acceptance limits are 0.15 m maximum
+pairwise position spread and 10 degrees maximum yaw spread; the perturbed
+recovery pose is compared with the mean of the repeated trials. These are
+project-selected evaluation thresholds, not values supplied by the handout.
+The disturbance is a deterministic simulated motion command, not a claim of
+manual GUI dragging. For a manual check, move the robot with TurtleBot3 teleop,
+then rerun the evaluator from the same pre-docking pose.
+
 ## Important verification boundary
 
 The code and project world are provided, but a successful colcon build and a real
