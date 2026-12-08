@@ -2,7 +2,7 @@ name: Static checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, final-project]
   pull_request:
     branches: [main]
 

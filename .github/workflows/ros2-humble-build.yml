@@ -2,7 +2,7 @@ name: ROS 2 Humble build
 
 on:
   push:
-    branches: [main]
+    branches: [main, final-project]
   pull_request:
     branches: [main]
 

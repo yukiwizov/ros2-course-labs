@@ -2,7 +2,7 @@ name: Follow-bot Gazebo integration
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, final-project]
     paths:
       - '.github/workflows/followbot-gazebo-integration.yml'
       - 'scripts/ci_capture_followbot.py'

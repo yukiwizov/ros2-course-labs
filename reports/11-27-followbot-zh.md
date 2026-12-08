@@ -2,7 +2,7 @@
 
 **姓名：**（填写）  
 **学号：**（填写）  
-**实验日期：**（填写）  
+**实验日期：** 2026-12-02（GitHub Actions Gazebo 自动化仿真；个人现场日期请按实际填写）  
 **环境：** Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic 11.10.2（GitHub Actions 自动化验证环境）
 
 ## 一、实验目的
@@ -51,14 +51,14 @@
 | 机器人闭环跟踪 | Gazebo 里程计记录 1,323 个样本，累计路径长度 5.161 m |
 | Move / Rotate 扰动后恢复 | Gazebo `SetEntityState` 施加横向 0.18 m、航向 0.15 rad 扰动；随后 10 s 内 186/186 帧 mask 均有效，191 条前进与 191 条转向命令，移动 1.322 m，PASS |
 | 轨迹丢失后停车 | 合成图像测试验证 mask 丢失时发布零速度；真实遮挡场景仍建议课程环境复核 |
-| 节点退出后停车 | 节点退出路径发布零速度；静态检查与 smoke tests 通过 |
+| 节点退出后停车 | 节点退出路径连续发布三次零速度；静态检查与 smoke tests 通过（退出安全停车由代码路径实现，仍建议在课程电脑上做一次现场确认） |
 
 **Gazebo 运行证据：** [Follow-bot Gazebo integration](https://github.com/yukiwizov/ros2-course-labs/actions/runs/46901596335)，artifact 包含原始相机、标注图、黄色 mask、mask overlay、里程计轨迹 PNG/CSV、`followbot_metrics.txt` 和 `followbot_disturbance.txt`。  
 
 **截图 1：** 原始相机图像（`01-camera-raw.png`）。  
 **截图 2：** 黄色二值掩膜及轨迹中心（`02-followbot-annotated.png`、`03-yellow-mask.png`）。  
 **截图 3：** Gazebo 里程计闭环轨迹（`05-followbot-trajectory.png`）。  
-**截图 4：** 扰动后恢复跟踪（`followbot_disturbance.txt` 与 `04-camera-mask-overlay.png`）。
+**截图 4：** 扰动后恢复跟踪（04-camera-mask-overlay.png）；量化记录见 followbot_disturbance.txt。注意：自动化测试通过 Gazebo 状态服务施加位姿扰动，并非人工点击 Gazebo GUI 的 Move / Rotate 工具；若教师要求必须展示 GUI 操作，请补充本人现场操作截图。
 
 ## 六、讨论
 
@@ -80,4 +80,4 @@
 
 ## 八、实验总结
 
-真实 Gazebo 仿真中，机器人沿课程提供的黄色闭环赛道累计移动 5.381 m。施加 0.18 m 横向位移与 0.15 rad 航向扰动后，后续 10 s 内视觉 mask 持续有效，控制器继续发布前进与转向命令，里程计又记录到 1.334 m 运动。合成测试补充验证了线条丢失和相机超时停车。课程赛道黄色带较宽，因此 mask 占 ROI 比例较高；实际调参时应结合相机安装高度、俯角、ROI 与 HSV 阈值，避免把光照变化或背景黄色物体误识别为轨迹。
+真实 Gazebo 仿真中，机器人沿课程提供的黄色闭环赛道累计移动 5.161 m（1,323 个里程计样本）。仿真通过 Gazebo /set_entity_state 服务施加 0.18 m 横向位移与 0.15 rad 航向扰动；随后 10 s 内视觉 mask 连续 186/186 帧有效，控制器发布 191 条前进命令和 191 条转向命令，里程计记录后续路径 1.322 m，扰动恢复测试 PASS。合成测试补充验证了线条丢失和相机超时停车。课程赛道黄色带较宽，因此 mask 占 ROI 比例较高；实际调参时应结合相机安装高度、俯角、ROI 与 HSV 阈值，避免把光照变化或背景黄色物体误识别为轨迹。
