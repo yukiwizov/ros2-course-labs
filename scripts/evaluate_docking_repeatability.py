@@ -15,7 +15,10 @@ from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import (
+    QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile,
+    QoSReliabilityPolicy, qos_profile_sensor_data,
+)
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import PoseWithCovarianceStamped
 
@@ -50,9 +53,15 @@ class RepeatabilityRunner(Node):
         self.dock_client = self.create_client(
             DockStation, '/inspection/dock')
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
+        amcl_pose_qos = QoSProfile(
+            history=QoSHistoryPolicy.KEEP_LAST,
+            depth=1,
+            reliability=QoSReliabilityPolicy.RELIABLE,
+            durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+        )
         self.create_subscription(
             PoseWithCovarianceStamped, '/amcl_pose',
-            self._pose_callback, 10)
+            self._pose_callback, amcl_pose_qos)
         self.create_subscription(
             Image, '/camera/image_raw', self._image_callback,
             qos_profile_sensor_data)
