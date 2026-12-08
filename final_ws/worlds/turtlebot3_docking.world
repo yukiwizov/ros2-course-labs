@@ -12,7 +12,7 @@
       <pose>-1.50 -0.50 0.002 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
-          <geometry><box><size>0.28 0.42 0.004</size></box></geometry>
+          <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
           <material>
             <ambient>1.0 0.82 0.0 1</ambient>
             <diffuse>1.0 0.82 0.0 1</diffuse>
@@ -22,10 +22,10 @@
       </link>
     </model>
     <model name="yellow_docking_marker_B">
-      <pose>-1.00 -0.50 0.002 0 0 0</pose><static>true</static>
+      <pose>-1.50 0.50 0.002 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
-          <geometry><box><size>0.28 0.42 0.004</size></box></geometry>
+          <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
           <material>
             <ambient>1.0 0.82 0.0 1</ambient>
             <diffuse>1.0 0.82 0.0 1</diffuse>
@@ -35,10 +35,10 @@
       </link>
     </model>
     <model name="yellow_docking_marker_C">
-      <pose>-0.50 -0.50 0.002 0 0 0</pose><static>true</static>
+      <pose>-1.50 1.50 0.002 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
-          <geometry><box><size>0.28 0.42 0.004</size></box></geometry>
+          <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
           <material>
             <ambient>1.0 0.82 0.0 1</ambient>
             <diffuse>1.0 0.82 0.0 1</diffuse>
