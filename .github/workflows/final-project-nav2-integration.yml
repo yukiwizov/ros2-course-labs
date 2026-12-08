@@ -43,7 +43,7 @@ jobs:
             ros-humble-gazebo-ros-pkgs ros-humble-turtlebot3-gazebo \
             ros-humble-turtlebot3-navigation2 ros-humble-nav2-simple-commander \
             ros-humble-nav2-msgs ros-humble-sensor-msgs ros-humble-std-srvs \
-            ros-humble-cv-bridge python3-opencv \
+            ros-humble-cv-bridge ros-humble-rclpy python3-opencv \
             ros-humble-action-msgs ros-humble-launch-ros ros-humble-rviz2 \
             xvfb xterm imagemagick
       - name: Build final project interfaces and nodes
