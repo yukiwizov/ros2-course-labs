@@ -30,8 +30,8 @@ class VisualDockingNode(Node):
         self.declare_parameter('cmd_vel_topic', '/cmd_vel')
         self.declare_parameter('dock_service', '/inspection/dock')
         self.declare_parameter('cancel_topic', '/inspection/docking/cancel')
-        self.declare_parameter('target_area_fraction', 0.10)
-        self.declare_parameter('area_tolerance', 0.012)
+        self.declare_parameter('target_area_fraction', 0.22)
+        self.declare_parameter('area_tolerance', 0.015)
         self.declare_parameter('lateral_tolerance', 0.035)
         self.declare_parameter('angle_tolerance_deg', 4.0)
         self.declare_parameter('stable_frames', 8)
@@ -72,6 +72,10 @@ class VisualDockingNode(Node):
     def _image_callback(self, message):
         try:
             frame = self.bridge.imgmsg_to_cv2(message, desired_encoding='bgr8')
+            # Keep CPU load low even when the Waffle Pi camera publishes HD frames.
+            if frame.shape[1] > 640:
+                height = max(1, int(frame.shape[0] * 640 / frame.shape[1]))
+                frame = cv2.resize(frame, (640, height), interpolation=cv2.INTER_AREA)
             hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
             # Yellow floor tape/paint under ordinary Gazebo lighting.
             mask = cv2.inRange(
