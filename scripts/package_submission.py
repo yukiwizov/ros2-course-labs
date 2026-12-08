@@ -165,6 +165,8 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             f"- 源码包：{len(lab['packages'])} 个", "- 报告：实验报告.md",
             f"- 截图：{len(evidence)} / 建议至少 {lab['screenshots']} 个文件",
             f"- 地图附件：{'已包含并通过结构预检' if map_files else ('缺失' if lab['map_required'] else '本实验不要求')}",
+            *(['- 课程地图源文件：已包含（按启动说明解码后使用）']
+              if lab_key == "final-project" else []),
             "- 源码完整性：仓库中的全部必需功能包均已包含",
             *(["- Gazebo 世界文件：已包含", "- 启动说明和交付说明：已包含"]
               if lab_key == "final-project" else []),
