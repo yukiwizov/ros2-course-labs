@@ -1,0 +1,7 @@
+# command: query, enable, or disable
+string command
+---
+bool success
+string state
+bool accepting_tasks
+string message
