@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export PATH=/usr/bin:$PATH
 source /opt/ros/humble/setup.bash
 source /tmp/final-project-install/setup.bash
 export TURTLEBOT3_MODEL=waffle_pi
@@ -16,7 +17,7 @@ test -f "$MAP_FILE"
 test -f /tmp/mapping_artifacts/map.pgm
 cp "$MAP_FILE" "$OUT/map.yaml"
 cp /tmp/mapping_artifacts/map.pgm "$OUT/map.pgm"
-python3 scripts/validate_nav_map.py "$MAP_FILE" >"$OUT/map_validation.txt"
+/usr/bin/python3 scripts/validate_nav_map.py "$MAP_FILE" >"$OUT/map_validation.txt"
 
 MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 export GAZEBO_MODEL_PATH="$MODEL_SHARE/models:${GAZEBO_MODEL_PATH:-}"
@@ -65,7 +66,7 @@ NAV2_PID=$!
 sleep 15
 
 echo '[2/5] Initializing AMCL and verifying the known reachable map corridor'
-timeout --kill-after=10s 240s python3 scripts/ci_nav2_goal.py --ros-args -p use_sim_time:=true >"$OUT/nav2_initialization.log" 2>&1
+timeout --kill-after=10s 240s /usr/bin/python3 scripts/ci_nav2_goal.py --ros-args -p use_sim_time:=true >"$OUT/nav2_initialization.log" 2>&1
 cp /tmp/nav2_evidence/nav2_map_plan.png "$OUT/nav2_initialization_plan.png"
 
 echo '[3/5] Starting the inspection scheduler and independent station task node'
