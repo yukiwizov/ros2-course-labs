@@ -7,7 +7,7 @@ import time
 
 import rclpy
 from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import PoseWithCovarianceStamped
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.action import ActionClient
@@ -76,8 +76,13 @@ class InspectionScheduler(Node):
             'Inspection scheduler ready; waiting for AMCL pose and Nav2.')
 
     def _amcl_callback(self, message):
+        pose = PoseStamped()
+        pose.header = copy.deepcopy(message.header)
+        if not pose.header.frame_id:
+            pose.header.frame_id = str(self.get_parameter('frame_id').value)
+        pose.pose = copy.deepcopy(message.pose.pose)
         with self._lock:
-            self._initial_pose = copy.deepcopy(message.pose.pose)
+            self._initial_pose = pose
 
     def _transition(self, state, detail):
         with self._lock:
@@ -208,6 +213,9 @@ class InspectionScheduler(Node):
         station = String()
         station.data = station_name
         self.station_pub.publish(station)
+        # Allow the station node's independent topic subscription to observe
+        # the selected station before its Trigger request is serviced.
+        time.sleep(0.1)
         future = self.station_client.call_async(Trigger.Request())
         response = self._wait_future(future, timeout, goal_handle)
         if response is None:
@@ -332,16 +340,7 @@ class InspectionScheduler(Node):
             goal_handle.abort()
             return result
         finally:
-            with self._lock:
-                self._active = False
-                if self._enabled:
-                    self._state = 'IDLE'
-                else:
-                    self._state = 'DISABLED'
-                final_state = self._state
-            self.get_logger().info(
-                f'[STATE] task finished -> {final_state}; accepting_tasks='
-                f'{self._enabled}')
+undefined
 
 
 def main(args=None):
