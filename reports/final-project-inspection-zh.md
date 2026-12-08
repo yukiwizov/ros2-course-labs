@@ -5,32 +5,37 @@
 - 姓名：ykkkk（临时值，提交前替换）
 - 学号：23333（临时值，提交前替换）
 - 实验日期：[按实际实验日期填写]
-- 环境：Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle / Gazebo / Nav2
+- 环境：Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle Pi / Gazebo Classic / Nav2
 - 工作空间：`~/final_ws`
 - 地图：`~/lab3_ws/map.yaml` 与同目录下的 `map.pgm`
 
 ## 一、实验目的
 
-实现一个由外部命令行请求驱动的自主巡检机器人。系统接收一次包含多个工位的巡检任务，按顺序通过 Nav2 导航至工位，调用独立工位任务节点执行检查，并通过 Action feedback 汇报进度，最终返回任务开始时的 AMCL 位姿并向客户端返回结果。
+实现一个由外部命令行请求驱动的自主巡检机器人。系统接收一次包含多个工位的巡检任务，按顺序通过 Nav2 到达各工位附近，使用 RGB 相机识别黄色停靠标记并进行视觉精对准，只有对准稳定后才调用独立工位任务节点执行 LaserScan 检查。任务执行期间通过 Action feedback 汇报进度，所有工位处理后返回任务开始时的 AMCL 位姿并向客户端返回 result。
 
-系统需要支持状态查询/切换、任务取消、并发请求处理和异常恢复。课程要求实际完成不少于三个工位。
+系统还需支持状态查询/切换、任务取消、并发请求处理和异常恢复。课程要求实际完成不少于三个工位。15% 选做选择“工位精对准”，不选择强化学习避障。
 
 ## 二、系统结构
 
 系统由两个 ROS 2 功能包组成：
 
-1. `inspection_interfaces`：定义巡检 Action 和机器人状态 Service。
-2. `inspection_robot`：包含调度节点、独立工位任务节点、统一 CLI 客户端和 launch 文件。
+1. `inspection_interfaces`：定义巡检 Action、状态 Service 和视觉停靠 Service。
+2. `inspection_robot`：包含调度节点、视觉停靠节点、独立工位任务节点、统一 CLI 客户端和 launch 文件。
 
 ### 2.1 节点与通信关系
 
 - CLI Action Client -> `/inspection` -> 调度节点 Action Server。
 - CLI Service Client -> `/inspection/status` -> 调度节点状态服务。
 - 调度节点 Action Client -> `/navigate_to_pose` -> Nav2。
+- 调度节点 DockStation Client -> `/inspection/dock` -> 视觉停靠节点。
+- RGB 相机 -> `/camera/image_raw` -> 视觉停靠节点。
+- 激光雷达 -> `/scan` -> 视觉停靠安全监测与工位检查节点。
+- 视觉停靠节点 -> `/cmd_vel` -> TurtleBot3 底盘。
 - 调度节点发布当前工位 -> `/inspection/current_station` -> 工位任务节点。
 - 调度节点 Service Client -> `/inspection/perform` -> 工位任务节点。
-- TurtleBot3 激光雷达 -> `/scan` -> 工位任务节点。
-- 调度节点向 CLI Action Client 发布巡检进度 feedback，并在结束时返回 result。
+- 调度节点向 CLI Action Client 发布 feedback，并在结束时返回 result。
+
+控制权顺序为：Nav2 导航完成并结束当前 goal 后，视觉停靠节点才开始发布微调速度；停靠服务返回成功并发布零速度后，调度节点才调用工位检查服务。这样避免 Nav2 与视觉控制器同时驱动底盘。
 
 ## 三、自定义接口定义
 
@@ -55,30 +60,21 @@ string detail
 ```
 
 Goal 字段：
-
-| 字段 | 含义 |
-|---|---|
-| `station_names` | 工位名称数组，按巡检顺序排列 |
-| `station_poses` | 与名称数组一一对应的地图坐标目标，类型为 PoseStamped |
-| 数量约束 | 至少三个工位，名称数组与位姿数组长度相同 |
+- `station_names`：工位名称数组，按执行顺序排列。
+- `station_poses`：与名称数组一一对应的地图坐标目标。选做精对准时，这些位姿应是黄色标记前方的预停靠位姿，而不是标记中心。
+- 数量约束：至少三个工位，名称数组与位姿数组长度相同，名称非空且不重复。
 
 Result 字段：
-
-| 字段 | 含义 |
-|---|---|
-| `success` | 所有工位检查和返回起点均成功时为 true |
-| `summary` | 本次任务的整体摘要 |
-| `station_results` | 每个工位的检查结果、跳过原因或异常记录 |
+- `success`：所有工位对准、检查以及返回起点均成功时为 true。
+- `summary`：本次任务整体摘要。
+- `station_results`：每个工位的停靠、检查结果或异常记录。
 
 Feedback 字段：
-
-| 字段 | 含义 |
-|---|---|
-| `state` | 当前调度状态 |
-| `completed_stations` | 已处理工位数 |
-| `total_stations` | 本次任务总工位数 |
-| `current_station` | 当前工位名称；返程时为 START |
-| `detail` | 当前步骤或结果的说明 |
+- `state`：当前调度状态，包括 NAVIGATING、DOCKING、INSPECTING 等。
+- `completed_stations`：已处理工位数。
+- `total_stations`：任务总工位数。
+- `current_station`：当前工位名称；返程时为 START。
+- `detail`：当前步骤或结果说明。
 
 ### 3.2 Service：RobotStatus.srv
 
@@ -94,109 +90,162 @@ bool accepting_tasks
 string message
 ```
 
-Request：
+Request 的 `query`、`enable`、`disable` 分别用于查询状态、恢复接单和停止接收新任务。Response 返回操作结果、当前状态、是否可接收新任务以及可读说明。执行中不允许 disable，以免中断正在运行的控制流程。
 
-- `query`：查询当前状态。
-- `enable`：恢复接收新巡检任务。
-- `disable`：停止接收新任务；若当前仍有任务执行则拒绝禁用。
+### 3.3 Service：DockStation.srv
 
-Response：
+完整定义：
 
-- `success`：请求是否成功执行。
-- `state`：当前状态。
-- `accepting_tasks`：当前是否可以接受新任务。
-- `message`：可读说明。
+```text
+# Request: align the robot with the named yellow floor marker.
+string station_name
+---
+bool success
+float32 lateral_error
+float32 area_error
+float32 angle_error_deg
+uint32 iterations
+string message
+```
 
-## 四、状态机设计
+- `station_name`：当前需要对准的工位名称。
+- `success`：只有误差连续若干帧进入阈值时才为 true。
+- `lateral_error`：图像中黄色标记中心相对画面中心的归一化横向偏差。
+- `area_error`：目标面积占比减去当前检测面积占比，用于估计前后距离误差。
+- `angle_error_deg`：黄色矩形标记相对图像水平线的角度偏差。
+- `iterations`：微调循环处理的有效图像帧数。
+- `message`：成功、超时、取消或安全停止的原因。
 
-状态至少包括课程要求的五种状态：
+## 四、必做任务调度与状态机
 
-| 状态 | 说明 | 转移条件 |
+| 状态 | 含义 | 转移条件 |
 |---|---|---|
-| IDLE（空闲） | 没有正在执行的巡检任务 | 收到有效任务且 Nav2 初始位姿可用后进入 NAVIGATING |
-| NAVIGATING（前往工位） | 通过 Nav2 的 `navigate_to_pose` 前往当前工位 | 导航成功进入 INSPECTING；导航失败进入 RECOVERING |
-| INSPECTING（执行检查） | 调用工位任务节点检查 LaserScan 数据 | 检查结束后进入下一工位的 NAVIGATING；检查失败进入 RECOVERING |
-| RECOVERING（异常恢复） | 处理导航失败、服务未就绪或检查失败 | 按配置次数重试；耗尽后记录失败/跳过并继续后续工位 |
-| RETURNING（返回） | 导航回任务开始时保存的 AMCL 位姿 | 返程成功或失败后结束任务并回到 IDLE |
-
-另有 DISABLED 状态表示调度器已禁用接单。状态服务的 enable/disable 操作同样记录状态变化。
+| IDLE | 空闲，等待任务 | 接受有效 Action goal 后进入 NAVIGATING |
+| NAVIGATING | Nav2 前往预停靠位姿 | 到达后进入 DOCKING；失败进入 RECOVERING |
+| DOCKING | 视觉识别黄色标记并微调 | 偏差连续稳定进入阈值后进入 INSPECTING；标记丢失、相机超时、近障碍或微调超时进入 RECOVERING |
+| INSPECTING | 调用独立工位检查服务 | 检查完成后前往下一工位；检查失败进入 RECOVERING |
+| RECOVERING | 导航、对准或检查异常恢复 | 按配置次数重试；耗尽后记录失败/跳过并继续后续工位 |
+| RETURNING | 导航回任务开始时的 AMCL 位姿 | 返程成功或失败后结束任务并回到 IDLE |
+| DISABLED | 调度器禁用接单 | enable 后恢复 IDLE |
 
 ### 4.1 并发策略
 
-采用“拒绝第二个任务”的策略。调度节点在 Action goal 回调中使用互斥状态锁检查活动任务标志。第一个任务被接受后立即占用任务标志；任务执行期间收到第二个 goal 时明确拒绝，不创建第二个 Nav2 控制流程。任务正常结束、取消或异常退出时，在 finally 路径释放任务标志。
+采用拒绝第二个任务的策略。调度节点在 Action goal 回调中使用状态锁检查活动任务标志。第一个任务被接受后立即占用任务标志；任务执行期间收到第二个 goal 时明确拒绝，不创建第二个底盘控制流程。任务正常结束、取消或异常退出时，在 finally 路径释放任务标志。
 
 ### 4.2 取消策略
 
-CLI 的 cancel 子命令通过 ROS 2 Action 标准取消服务请求取消当前巡检 Action。调度节点接受取消后，检查当前 Nav2 goal 的取消请求并调用 Nav2 goal handle 的 cancel 方法；收到取消后终止巡检 Action，记录取消结果并释放任务标志，最终回到 IDLE（若已禁用则回到 DISABLED）。
+CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消当前任务。调度节点取消当前 Nav2 goal；若视觉停靠正在执行，则向 `/inspection/docking/cancel` 发布停止请求。视觉节点收到取消后立即发布零速度并结束停靠服务。任务结束后释放活动任务锁，回到 IDLE（若此前已禁用则回到 DISABLED）。
 
 ### 4.3 异常恢复策略
 
-- Nav2 服务不可用、goal 被拒绝、导航失败或超时：进入 RECOVERING，最多重试 `recovery_attempts` 次；仍失败则记录该工位跳过并继续下一工位。
-- 工位任务服务未就绪、响应超时或 LaserScan 数据无效/过期：进入 RECOVERING，按相同策略重试；仍失败则记录检查失败并继续。
+- Nav2 服务不可用、goal 被拒绝、导航失败或超时：进入 RECOVERING，最多重试 `recovery_attempts` 次；仍失败则记录该工位跳过。
+- 黄色标记不可见、图像过期、前方障碍距离低于安全阈值或对准超时：停止底盘并进入 RECOVERING；重试仍失败则跳过该工位检查，不会在未对准时调用检查服务。
+- 工位任务服务未就绪、响应超时或 LaserScan 数据无效/过期：进入 RECOVERING，按配置次数重试；仍失败则记录检查失败。
 - 返程失败：记录返程异常，任务结果标记为失败。
 - 缺少 AMCL 初始位姿：拒绝接收任务，避免无法执行返程。
 
-每次状态变化均以 `[STATE]` 前缀写入调度节点日志，可以据此还原任务状态序列。
+每次状态变化均以 `[STATE]` 前缀写入调度节点日志。
 
-## 五、工位检查内容
+## 五、15% 选做：工位精对准
+
+### 5.1 场景与标记
+
+`final_ws/worlds/turtlebot3_docking.world` 通过 include 复用 TurtleBot3 原始世界模型，并额外添加三个无碰撞的黄色地面矩形标记。墙体和原场景模型不做修改。默认标记中心为 Gazebo world 坐标：
+
+- A：(-1.50, -0.50)
+- B：(-1.00, -0.50)
+- C：(-0.50, -0.50)
+
+标记长宽为 0.42 m × 0.28 m。上述坐标是初始示例，必须与课程地图的 map-to-world 变换核对；若地图坐标系和 Gazebo world 不重合，应先校准并同步调整标记位置和导航预停靠位姿。不得把示例坐标直接当作已验证可达点。
+
+### 5.2 视觉检测
+
+视觉节点订阅 `/camera/image_raw`，使用 OpenCV 将 BGR 图像转换到 HSV 空间，通过黄色阈值分割、形态学开闭运算和轮廓筛选提取黄色矩形标记。对最大有效候选轮廓计算：
+- 归一化横向中心偏差；
+- 轮廓面积占整幅图像面积的比例；
+- 最小外接矩形相对图像水平线的角度。
+
+采用 TurtleBot3 Waffle Pi RGB 相机模型。启动后应检查 `/camera/image_raw` 话题确实存在且持续发布图像。
+
+### 5.3 P 控制与停止条件
+
+控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近，横向偏差与矩形角度用于方向修正。默认参数包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。它们是初始调试值，不是已经完成标定的实验测量值。
+
+当横向偏差、面积偏差和角度偏差同时进入阈值，并连续满足 `stable_frames` 帧时，停靠成功；节点发布零速度并返回误差、迭代次数。若相机图像过期、黄色标记丢失、前方 LaserScan 距离过近或达到超时，则发布零速度并返回失败。每帧误差以 `[DOCK_ERROR]` 日志记录，成功以 `[DOCK] success` 记录。
+
+### 5.4 重复性与挪偏恢复验证方案
+
+每个工位至少重复停靠三次，记录停靠结束后的 AMCL 位姿；计算各次位置的最大两两距离和偏航角差。然后人为将机器人横向挪开并改变朝向，再次提交同一工位任务，记录误差收敛过程和最终位姿。报告中应附上：
+1. 黄色标记在 Gazebo 场景中的截图；
+2. 微调前后图像对比或连续视频；
+3. `[DOCK_ERROR]` 误差序列；
+4. 至少三次重复停靠的 AMCL 位姿对比；
+5. 人为挪偏后重新对准的日志和截图；
+6. 检查服务调用发生在停靠成功之后的日志证据。
+
+以上均为待执行的验收步骤；本报告不预填实验成功数据。
+
+## 六、工位检查内容
 
 工位任务节点独立运行，订阅 `/scan` 并提供标准服务 `/inspection/perform`。收到检查请求后：
-
-1. 检查是否收到过 LaserScan。
-2. 检查最近一帧数据是否在设定超时时间内（默认 2.0 秒）。
-3. 统计处于 `range_min` 与 `range_max` 之间的有限有效采样数。
+1. 检查是否收到过 LaserScan；
+2. 检查最近一帧数据是否在设定超时时间内（默认 2.0 秒）；
+3. 统计处于 `range_min` 与 `range_max` 之间的有限有效采样数；
 4. 有效采样不少于默认阈值 10 时检查通过，并返回有效采样数和最近障碍距离；否则返回失败原因。
 
-调度节点每到达一个工位调用一次该服务，并把服务返回内容记录到任务结果中。
+调度节点只有在视觉停靠成功后才调用该服务，并将服务结果记录到 Action result。
 
-## 六、构建与运行步骤
+## 七、构建、运行与验证
 
-详细终端命令见 `final_ws/README.md`。实际运行按以下顺序：
+详细命令见 `final_ws/README.md`。运行顺序为：
+1. 使用项目 world 文件启动 Gazebo；
+2. 启动 Waffle Pi 的 robot_state_publisher 并生成机器人实体；
+3. 确认 `/scan` 和 `/camera/image_raw` 均正常发布；
+4. 使用课程地图启动 Nav2，在 RViz 设置初始位姿；
+5. 启动巡检调度、视觉停靠和工位任务节点；
+6. 提交至少三个真实可达的 map-frame 预停靠位姿；
+7. 执行重复停靠和人为挪偏恢复试验；
+8. 保存日志、截图和 Action feedback/result。
 
-1. 启动 Gazebo 中的 TurtleBot3 Waffle。
-2. 使用 `~/lab3_ws/map.yaml` 启动 Nav2。
-3. 在 RViz 中通过 2D Pose Estimate 设置初始位姿，等待 AMCL 与 Nav2 激活。
-4. 启动 `ros2 launch inspection_robot inspection.launch.py`。
-5. 运行 `ros2 run inspection_robot inspection_cli status query` 查询状态。
-6. 根据真实地图选择至少三个可达工位坐标，运行 CLI submit 命令。
-7. 另开终端运行 `ros2 run inspection_robot inspection_cli cancel` 验证外部取消。
-8. 保存调度节点日志、客户端 feedback/result、RViz/Gazebo 截图。
+## 八、测试与结果记录
 
-## 七、测试与结果记录
-
-> 以下结果必须在 GitHub Actions 和/或课程 Ubuntu 22.04 环境实际运行后填写。当前报告不预填虚构的成功数据。
+> 下表结果必须在 GitHub Actions 和/或课程 Ubuntu 22.04 环境实际运行后填写。当前报告不预填虚构的成功数据。
 
 | 测试项目 | 预期结果 | 实际结果 |
 |---|---|---|
 | ROS 2 colcon 构建 | 两个功能包构建成功 | [待验证] |
-| 接口生成 | Inspection Action 与 RobotStatus Service 可被 ros2 interface show 读取 | [待验证] |
-| CLI 参数检查 | 接受至少三个有效工位，拒绝少于三个/非有限坐标 | [待验证] |
-| 状态查询与切换 | query、enable、disable 返回正确状态 | [待验证] |
-| 三工位导航 | Nav2 实际到达三个工位 | [待验证] |
-| 工位检查 | 每个工位返回 LaserScan 检查结果 | [待验证] |
+| 接口生成 | Inspection Action、RobotStatus、DockStation 均可由 ros2 interface show 读取 | [待验证] |
+| 相机话题 | `/camera/image_raw` 持续发布 sensor_msgs/Image | [待验证] |
+| 黄色标记检测 | 相机画面中识别到黄色矩形标记 | [待验证] |
+| 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | [待验证] |
+| 检查顺序 | DockStation 成功后才调用 /inspection/perform | [待验证] |
+| 三工位巡检 | Nav2 到达三个预停靠位姿并完成视觉停靠 | [待验证] |
+| 重复停靠 | 同一工位至少三次停靠位置基本一致 | [待验证] |
+| 挪偏恢复 | 人为挪偏后重新收敛到相同停靠位置 | [待验证] |
+| LaserScan 检查 | 每个已对准工位返回检查结果 | [待验证] |
 | Feedback / Result | 客户端收到每站进度和最终汇总 | [待验证] |
 | 返回起点 | 所有工位处理后回到开始时 AMCL 位姿 | [待验证] |
-| 并发请求 | 第二个任务被明确拒绝 | [待验证] |
-| 外部取消 | 当前 Nav2 goal 停止，调度器回到 IDLE 并可接收新任务 | [待验证] |
-| 异常恢复 | 导航或检查异常被记录，后续工位继续执行 | [待验证] |
+| 并发请求与取消 | 第二个任务被拒绝；取消时底盘停止并回到 IDLE | [待验证] |
+| 异常恢复 | 导航、相机或检查异常被记录，后续工位继续执行 | [待验证] |
 
-### 7.1 状态序列日志
+### 8.1 状态序列日志
 
-[将实际运行中的 `[STATE]` 日志粘贴到此处，至少包含 IDLE、NAVIGATING、INSPECTING、RECOVERING（如发生异常）、RETURNING 和最终 IDLE。]
+[粘贴实际运行中的 `[STATE]` 日志，至少包含 IDLE、NAVIGATING、DOCKING、INSPECTING、RETURNING 和最终 IDLE；若发生异常，还应包含 RECOVERING。]
 
-### 7.2 运行截图
+### 8.2 运行截图
 
-- 图 1：Gazebo 中 TurtleBot3 与巡检环境。
-- 图 2：RViz 中初始位姿及 Nav2 地图。
-- 图 3：机器人到达工位 A。
-- 图 4：机器人到达工位 B。
-- 图 5：机器人到达工位 C。
-- 图 6：CLI feedback 与 result。
-- 图 7：取消任务后状态回到 IDLE。
-- 图 8：状态日志与检查结果。
+- 图 1：Gazebo 中原始场景与黄色标记（证明墙体/地图布局未改变）。
+- 图 2：机器人相机视角中偏离的黄色标记。
+- 图 3：微调过程中标记逐步靠近图像目标中心。
+- 图 4：对准后的标记与机器人相对位置。
+- 图 5：工位 A、B、C 的停靠与检查结果。
+- 图 6：CLI feedback、result 和状态序列日志。
+- 图 7：同一工位多次停靠位置对比。
+- 图 8：人为挪偏后重新对准的过程。
+- 图 9：取消任务后底盘停止且状态回到 IDLE。
 
-## 八、结论
+## 九、结论
 
-本项目实现了基于 ROS 2 Action/Service 的巡检任务接口设计，并在代码结构上将任务调度、Nav2 导航、工位检查和命令行客户端解耦。调度节点采用单任务串行策略，提供状态记录、取消、并发拒绝、异常重试和返回初始位姿的流程。
+项目代码将任务调度、Nav2 导航、视觉精对准、LaserScan 工位检查和命令行客户端分离。视觉停靠模块以黄色标记的图像误差为反馈，使用低速比例控制完成微调；调度节点通过停靠服务的成功响应约束工位检查的执行时机。
 
-最终结论应以真实三工位 Gazebo/Nav2 运行、自动化测试结果和现场截图为依据。课程附加选做项目（工位精对准或强化学习 LaserScan 避障）尚需另行选择、开发和验证；不能将基础 LaserScan 检查功能等同于该 15% 选做项目。
+最终结论必须以真实三工位 Gazebo/Nav2 运行、误差收敛记录、重复性与挪偏恢复测试、自动化验证结果和现场截图为依据。当前代码和报告框架已加入精对准实现，但所有真实运行指标仍待验证。
