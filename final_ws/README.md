@@ -201,12 +201,12 @@ map-to-world transform, calibrate marker positions and map-frame goals before
 running. Do not treat these example coordinates as proven reachable on an
 uninspected course map.
 
-Submit at least three map-frame pre-docking poses (roughly 0.5 m before the marker,
+Submit at least three map-frame pre-docking poses (roughly 1.0 m before the marker,
 facing it):
 
 ```bash
 ros2 run inspection_robot inspection_cli submit \
-  --stations "A:-2.0,-0.5,0.0;B:-1.5,-0.5,0.0;C:-1.0,-0.5,0.0" \
+  --stations "A:-2.5,-0.5,0.0;B:-2.0,-0.5,0.0;C:-1.5,-0.5,0.0" \
   --ros-args -p use_sim_time:=true
 ```
 
