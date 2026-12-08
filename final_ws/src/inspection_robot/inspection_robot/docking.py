@@ -16,6 +16,7 @@ from geometry_msgs.msg import Twist
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, LaserScan
 from std_msgs.msg import String
 
@@ -56,10 +57,10 @@ class VisualDockingNode(Node):
             Twist, str(self.get_parameter('cmd_vel_topic').value), 10)
         self.create_subscription(
             Image, str(self.get_parameter('image_topic').value),
-            self._image_callback, 2, callback_group=self._sensor_group)
+            self._image_callback, qos_profile_sensor_data, callback_group=self._sensor_group)
         self.create_subscription(
             LaserScan, str(self.get_parameter('scan_topic').value),
-            self._scan_callback, 10, callback_group=self._sensor_group)
+            self._scan_callback, qos_profile_sensor_data, callback_group=self._sensor_group)
         self.create_subscription(
             String, str(self.get_parameter('cancel_topic').value),
             self._cancel_callback, 10, callback_group=self._sensor_group)
