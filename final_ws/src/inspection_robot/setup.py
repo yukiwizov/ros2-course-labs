@@ -15,12 +15,13 @@ setup(
     zip_safe=True,
     maintainer='ROS 2 Course Labs',
     maintainer_email='maintainer@example.com',
-    description='Autonomous inspection robot scheduler, station task node and CLI.',
+    description='Autonomous inspection robot scheduler, vision docking, station task node and CLI.',
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
             'inspection_scheduler = inspection_robot.scheduler:main',
             'inspection_station_task = inspection_robot.station_task:main',
+            'inspection_docking = inspection_robot.docking:main',
             'inspection_cli = inspection_robot.cli:main',
         ],
     },
