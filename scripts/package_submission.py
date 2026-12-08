@@ -36,6 +36,11 @@ LABS = {
               "packages": ["labs/11-27-followbot/visual_follow"],
               "report": "reports/11-27-followbot-zh.md", "screenshots": 4,
               "map_required": False},
+    "final-project": {"label": "期末项目-自主巡检机器人与工位精对准",
+                      "packages": ["final_ws/src/inspection_interfaces",
+                                   "final_ws/src/inspection_robot"],
+                      "report": "reports/final-project-inspection-zh.md",
+                      "screenshots": 6, "map_required": False},
 }
 
 
@@ -58,6 +63,11 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
         report_text,
     )
     unresolved = any(marker in report_for_check for marker in ("（填写）", "(填写)", "填写实际版本", "以实际环境为准", "待填写", "（待", "（仍需", "（记录", "（结合", "（插入真实截图"))
+    if lab_key == "final-project":
+        unresolved = unresolved or any(
+            marker in report_for_check
+            for marker in ("[待验证]", "[按实际", "[粘贴实际", "[待执行")
+        )
     if strict and unresolved:
         raise ValueError(f"{lab_key} report still contains unfinished placeholders")
 
@@ -67,7 +77,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
                         else workspace_entry)
 
     map_files = []
-    if map_dir and lab["map_required"]:
+    if map_dir and (lab["map_required"] or lab_key == "final-project"):
         map_root = Path(map_dir).expanduser().resolve()
         map_files = [map_root / "map.pgm", map_root / "map.yaml"]
         absent = [str(p) for p in map_files if not p.is_file()]
@@ -106,6 +116,13 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
                     raise ValueError(f"source package missing: {source}")
                 shutil.copytree(source, staging / "src" / Path(package).name, ignore=IGNORE)
         shutil.copy2(report_path, staging / "实验报告.md")
+        if lab_key == "final-project":
+            shutil.copy2(ROOT / "final_ws/README.md", staging / "启动说明.md")
+            shutil.copy2(ROOT / "docs/final-project-submission.md", staging / "交付说明.md")
+            world_target = staging / "worlds"
+            world_target.mkdir()
+            shutil.copy2(ROOT / "final_ws/worlds/turtlebot3_docking.world",
+                         world_target / "turtlebot3_docking.world")
         if lab_key == "11-13":
             shutil.copy2(ROOT / "labs/11-13-teleop-wander/rosbag_qos.yaml", staging / "rosbag_qos.yaml")
         if lab_key == "11-27":
@@ -139,6 +156,8 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             f"- 截图：{len(evidence)} / 建议至少 {lab['screenshots']} 个文件",
             f"- 地图附件：{'已包含并通过结构预检' if map_files else ('缺失' if lab['map_required'] else '本实验不要求')}",
             "- 源码完整性：仓库中的全部必需功能包均已包含",
+            *(["- Gazebo 世界文件：已包含", "- 启动说明和交付说明：已包含"]
+              if lab_key == "final-project" else []),
             f"- rosbag：{'已包含并通过 metadata 预检' if bag_root else '未包含'}", "",
             "提交前填写报告个人信息；将待实测项目改成真实结果；核对截图、日志和压缩包内容。",
             "本工具不会生成或伪造地图、rosbag、Gazebo/RViz 截图或实验结果。",
