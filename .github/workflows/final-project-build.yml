@@ -28,8 +28,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install build dependencies
         run: |
-          apt-get update
-          apt-get install -y python3-colcon-common-extensions ros-humble-nav2-msgs \
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y --no-install-recommends python3-colcon-common-extensions ros-humble-nav2-msgs \
             ros-humble-geometry-msgs ros-humble-sensor-msgs ros-humble-std-srvs \
             ros-humble-action-msgs ros-humble-launch-ros ros-humble-cv-bridge ros-humble-rclpy \
             ros-humble-rosidl-default-generators ros-humble-rosidl-default-runtime python3-opencv
