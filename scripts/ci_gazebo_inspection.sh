@@ -108,7 +108,7 @@ grep -q 'accepting_tasks=True' "$OUT/status_enabled.txt"
 
 echo '[4/5] Running three real Nav2 station visits, LaserScan inspections and return-to-start'
 timeout --signal=INT --kill-after=10s 360s ros2 run inspection_robot inspection_cli submit \
-  --stations "A:-2.0,-0.5,0.0;B:-1.5,-0.5,0.0;C:-1.0,-0.5,0.0" \
+  --stations "A:-2.5,-0.5,0.0;B:-2.0,-0.5,0.0;C:-1.5,-0.5,0.0" \
   --ros-args -p use_sim_time:=true >"$OUT/inspection_success.log" 2>&1
 grep -q 'All checks passed' "$OUT/inspection_success.log"
 grep -q 'A: Inspection passed' "$OUT/inspection_success.log"
@@ -126,7 +126,7 @@ timeout --kill-after=5s 10s import -window root "$OUT/inspection_success.png"
 echo '[5/5] Canceling a second in-progress task from a separate CLI process'
 set +e
 timeout --signal=INT --kill-after=10s 120s ros2 run inspection_robot inspection_cli submit \
-  --stations "CancelA:-2.0,-0.5,0.0;CancelB:-1.5,-0.5,0.0;CancelC:-1.0,-0.5,0.0" \
+  --stations "CancelA:-2.5,-0.5,0.0;CancelB:-2.0,-0.5,0.0;CancelC:-1.5,-0.5,0.0" \
   --ros-args -p use_sim_time:=true >"$OUT/inspection_cancel_client.log" 2>&1 &
 CLIENT_PID=$!
 set -e
@@ -147,7 +147,7 @@ fi
 sleep 0.5
 set +e
 ros2 run inspection_robot inspection_cli submit \
-  --stations "RejectedA:-2.0,-0.5,0.0;RejectedB:-1.5,-0.5,0.0;RejectedC:-1.0,-0.5,0.0" \
+  --stations "RejectedA:-2.5,-0.5,0.0;RejectedB:-2.0,-0.5,0.0;RejectedC:-1.5,-0.5,0.0" \
   --ros-args -p use_sim_time:=true >"$OUT/concurrent_rejection.log" 2>&1
 REJECT_STATUS=$?
 set -e
