@@ -194,9 +194,9 @@ ros2 service list | grep '/inspection/dock'
 ```
 
 The marker centers in `worlds/turtlebot3_docking.world` are Gazebo-world
-coordinates: A=(-1.50,-0.50), B=(-1.00,-0.50), C=(-0.50,-0.50). The sample
+coordinates: A=(-1.50,-0.50), B=(-1.50,0.50), C=(-1.50,1.50). The sample
 pre-docking goals below assume the map frame is aligned with Gazebo world and the
-robot approaches each marker along +X. If the course map has a non-identity
+robot approaches each marker along +Y. If the course map has a non-identity
 map-to-world transform, calibrate marker positions and map-frame goals before
 running. Do not treat these example coordinates as proven reachable on an
 uninspected course map.
@@ -206,7 +206,7 @@ facing it):
 
 ```bash
 ros2 run inspection_robot inspection_cli submit \
-  --stations "A:-2.5,-0.5,0.0;B:-2.0,-0.5,0.0;C:-1.5,-0.5,0.0" \
+  --stations "A:-1.5,-1.5,1.5707963;B:-1.5,-0.5,1.5707963;C:-1.5,0.5,1.5707963" \
   --ros-args -p use_sim_time:=true
 ```
 
