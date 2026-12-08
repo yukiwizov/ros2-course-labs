@@ -32,7 +32,7 @@ jobs:
           apt-get install -y python3-colcon-common-extensions ros-humble-nav2-msgs \
             ros-humble-geometry-msgs ros-humble-sensor-msgs ros-humble-std-srvs \
             ros-humble-action-msgs ros-humble-launch-ros \
-            ros-humble-rosidl-default-generators ros-humble-rosidl-default-runtime
+            ros-humble-rosidl-default-generators ros-humble-rosidl-default-runtime python3-opencv
       - name: Build final_ws packages
         run: |
           source /opt/ros/humble/setup.bash
