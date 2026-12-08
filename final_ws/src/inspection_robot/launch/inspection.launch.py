@@ -8,6 +8,7 @@ def generate_launch_description():
             package='inspection_robot',
             executable='inspection_station_task',
             name='inspection_station_task',
+            parameters=[{'use_sim_time': True}],
             output='screen',
         ),
         Node(
