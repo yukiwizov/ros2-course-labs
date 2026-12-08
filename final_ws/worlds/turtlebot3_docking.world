@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="default">
+    <include><uri>model://ground_plane</uri></include>
+    <include><uri>model://sun</uri></include>
+    <!-- Reuse the stock TurtleBot3 world model unchanged; only add floor markers. -->
+    <model name="turtlebot3_world"><static>true</static>
+      <include><uri>model://turtlebot3_world</uri></include>
+    </model>
+
+    <!-- Marker centers are expressed in Gazebo world coordinates. Align these
+         with the map-frame station definitions after checking map/world origin. -->
+    <model name="yellow_docking_marker_A">
+      <static>true</static><pose>-1.50 -0.50 0.004 0 0 0</pose>
+      <link name="marker">
+        <visual name="yellow_pad">
+          <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
+          <material>
+            <ambient>1.0 0.82 0.0 1</ambient>
+            <diffuse>1.0 0.82 0.0 1</diffuse>
+            <emissive>0.12 0.08 0.0 1</emissive>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="yellow_docking_marker_B">
+      <static>true</static><pose>-1.00 -0.50 0.004 0 0 0</pose>
+      <link name="marker">
+        <visual name="yellow_pad">
+          <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
+          <material>
+            <ambient>1.0 0.82 0.0 1</ambient>
+            <diffuse>1.0 0.82 0.0 1</diffuse>
+            <emissive>0.12 0.08 0.0 1</emissive>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="yellow_docking_marker_C">
+      <static>true</static><pose>-0.50 -0.50 0.004 0 0 0</pose>
+      <link name="marker">
+        <visual name="yellow_pad">
+          <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
+          <material>
+            <ambient>1.0 0.82 0.0 1</ambient>
+            <diffuse>1.0 0.82 0.0 1</diffuse>
+            <emissive>0.12 0.08 0.0 1</emissive>
+          </material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>
