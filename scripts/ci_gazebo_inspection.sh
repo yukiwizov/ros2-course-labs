@@ -58,7 +58,7 @@ for attempt in $(seq 1 45); do
   sleep 1
 done
 timeout --kill-after=5s 20s ros2 topic echo /scan sensor_msgs/msg/LaserScan --once --qos-reliability best_effort >/dev/null
-timeout --kill-after=5s 20s ros2 topic echo /camera/image_raw sensor_msgs/msg/Image --once >/dev/null
+timeout --kill-after=5s 20s ros2 topic echo /camera/image_raw sensor_msgs/msg/Image --once --qos-reliability best_effort >/dev/null
 
 echo '[1/5] Launching Nav2 with the previously generated course map'
 setsid ros2 launch turtlebot3_navigation2 navigation2.launch.py map:="$MAP_FILE" use_sim_time:=true >"$OUT/nav2_launch.log" 2>&1 &
