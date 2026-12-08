@@ -123,6 +123,12 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             world_target.mkdir()
             shutil.copy2(ROOT / "final_ws/worlds/turtlebot3_docking.world",
                          world_target / "turtlebot3_docking.world")
+            maps_target = staging / "maps"
+            maps_target.mkdir()
+            shutil.copy2(ROOT / "final_ws/maps/course_map.yaml",
+                         maps_target / "course_map.yaml")
+            shutil.copy2(ROOT / "final_ws/maps/course_map.pgm.gz.b64",
+                         maps_target / "course_map.pgm.gz.b64")
             scripts_target = staging / "scripts"
             scripts_target.mkdir()
             shutil.copy2(ROOT / "scripts/evaluate_docking_repeatability.py",
