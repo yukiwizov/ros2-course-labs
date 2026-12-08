@@ -21,6 +21,7 @@ def main():
         'A:0,0;B:1,1,0;C:2,2,0',
         'A:nan,0,0;B:1,1,0;C:2,2,0',
         'A:0,0,0;B:1,1,0;C:2,2,inf',
+        'A:0,0,0;A:1,1,0;C:2,2,0',
     ):
         try:
             parse_stations(invalid, 'map')
