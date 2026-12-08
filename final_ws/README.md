@@ -5,21 +5,31 @@ This workspace contains the final-project implementation, separate from the earl
 
 ## Architecture
 
-- `inspection_interfaces`: one custom `.action` and one custom `.srv`.
-- `inspection_robot/inspection_scheduler`: serializes requests, drives Nav2 through
-  `/navigate_to_pose`, invokes the station inspection service, publishes feedback,
-  returns to the initial AMCL pose, and records every state transition.
-- `inspection_robot/inspection_station_task`: independent inspection service that
-  checks the freshness and validity of incoming LaserScan data.
-- `inspection_robot/inspection_cli`: one CLI with `submit`, `status`, and `cancel`
-  subcommands.
+- `inspection_interfaces`: custom `Inspection.action`, `RobotStatus.srv`, and
+  `DockStation.srv`.
+- `inspection_robot/scheduler.py`: serializes requests, drives Nav2 through
+  `/navigate_to_pose`, calls visual docking, then calls the station inspection
+  service, publishes feedback, returns to the initial AMCL pose, and records state.
+- `inspection_robot/docking.py`: detects yellow floor markers from the Waffle Pi
+  RGB camera with an HSV mask and uses bounded proportional visual servoing.
+- `inspection_robot/station_task.py`: independent service that checks the
+  freshness and validity of incoming LaserScan data.
+- `inspection_robot/cli.py`: one CLI with `submit`, `status`, and `cancel`.
 
-The scheduler rejects a second task while one is active. A failed station navigation
-or inspection is retried according to `recovery_attempts`; if it still fails, that
-station is recorded as skipped/failed and the scheduler continues to later stations.
-A cancellation request cancels the active Nav2 goal before the scheduler returns to
-IDLE. The scheduler requires an AMCL initial pose before accepting a task because
-the task always returns to its starting pose.
+At each station, Nav2 first reaches a pre-docking pose. After the Nav2 action has
+finished, the visual docking node takes exclusive control of `/cmd_vel`. It
+measures normalized horizontal marker-centroid error, marker area fraction, and
+marker rectangle angle, then applies low-speed proportional corrections. The
+station inspection service is called only after all three errors remain inside
+their tolerances for a configured number of consecutive camera frames. If docking
+fails, the station inspection is skipped and the failure is recorded.
+
+The docking controller has linear/angular speed limits, a front LaserScan safety
+stop, a camera freshness timeout, an overall timeout, and a cancellation topic.
+It publishes zero velocity on success, failure, timeout, and cancellation.
+The scheduler rejects a second task while one is active. Navigation, docking, and
+inspection failures are retried according to `recovery_attempts`; exhausted
+stations are recorded and later stations are still processed.
 
 ## Interfaces
 
@@ -27,16 +37,16 @@ the task always returns to its starting pose.
 
 Goal:
 - `station_names: string[]`: station labels, in execution order.
-- `station_poses: geometry_msgs/PoseStamped[]`: map-frame navigation targets; the
+- `station_poses: geometry_msgs/PoseStamped[]`: map-frame pre-docking targets;
   array length must match `station_names` and contain at least three entries.
 
 Result:
-- `success`: true only if every station check and the return navigation succeed.
+- `success`: true only if every docking, station check, and return navigation succeeds.
 - `summary`: concise overall outcome.
-- `station_results: string[]`: per-station inspection or recovery outcome.
+- `station_results: string[]`: per-station docking, inspection, or recovery outcome.
 
 Feedback:
-- `state`: current scheduler state.
+- `state`: current scheduler state (including `DOCKING`).
 - `completed_stations`, `total_stations`: progress counters.
 - `current_station`: station currently being processed, or START on return.
 - `detail`: current operation/result detail.
@@ -51,33 +61,50 @@ Response:
 - `accepting_tasks`: whether a new inspection goal can be accepted.
 - `message`: human-readable status.
 
+### `DockStation.srv`
+
+Request:
+- `station_name`: name of the station whose yellow marker is being approached.
+
+Response:
+- `success`: true only after stable visual convergence.
+- `lateral_error`: normalized horizontal marker-centroid error.
+- `area_error`: target marker-area fraction minus measured fraction.
+- `angle_error_deg`: marker rectangle angle relative to the image horizontal.
+- `iterations`: number of visual correction frames.
+- `message`: convergence, timeout, cancellation, or safety-stop explanation.
+
 ## State machine
 
 - `IDLE -> NAVIGATING`: a valid action goal is accepted and the first station is selected.
-- `NAVIGATING -> INSPECTING`: Nav2 reports that the station goal succeeded.
+- `NAVIGATING -> DOCKING`: Nav2 reports that the pre-docking goal succeeded.
+- `DOCKING -> INSPECTING`: marker is detected and all visual errors remain in tolerance for the stable-frame count.
+- `DOCKING -> RECOVERING`: marker loss, stale camera, close obstacle, or docking timeout.
 - `NAVIGATING -> RECOVERING`: Nav2 is unavailable, rejects the goal, times out, or reports failure.
-- `RECOVERING -> NAVIGATING`: a configured retry is attempted.
-- `RECOVERING -> NAVIGATING` (next station): retries are exhausted; the station is recorded as skipped.
 - `INSPECTING -> RECOVERING`: station service is unavailable, stale sensor data is received, or the check fails.
-- `RECOVERING -> INSPECTING`: a configured inspection retry is attempted.
+- `RECOVERING -> NAVIGATING/DOCKING/INSPECTING`: a configured retry is attempted.
+- `RECOVERING -> NAVIGATING` (next station): retries are exhausted; the station is recorded as skipped.
 - `INSPECTING -> NAVIGATING`: inspection finishes and the next station is selected.
-- `NAVIGATING/INSPECTING/RECOVERING -> RETURNING`: all requested stations have been processed.
+- `NAVIGATING/DOCKING/INSPECTING/RECOVERING -> RETURNING`: all requested stations have been processed.
 - `RETURNING -> IDLE`: the initial AMCL pose is reached, or the task terminates with a recorded return failure.
-- `any active state -> IDLE`: client cancellation is accepted, the active Nav2 goal is canceled, and the scheduler releases its task lock.
+- `any active state -> IDLE`: client cancellation is accepted, Nav2 is canceled if active, and visual docking receives a stop request.
 
-Every transition is emitted as a `[STATE]` log record. A second goal received while
-active is rejected; it never runs a second controller concurrently.
+Every transition is emitted as a `[STATE]` log record. The docking node emits
+`[DOCK_ERROR]` for successive error measurements and `[DOCK] success` only after
+stable convergence. A second goal received while active is rejected.
 
 ## Build
 
-Requires Ubuntu 22.04, ROS 2 Humble, Nav2, TurtleBot3 Gazebo, and the course map:
+Requires Ubuntu 22.04, ROS 2 Humble, Nav2, Gazebo Classic, TurtleBot3 Waffle Pi
+simulation, `cv_bridge`, OpenCV, and the course map:
 
 ```bash
 source /opt/ros/humble/setup.bash
 sudo apt update
-sudo apt install -y python3-colcon-common-extensions ros-humble-navigation2 \
-  ros-humble-nav2-bringup ros-humble-nav2-msgs ros-humble-turtlebot3-gazebo \
-  ros-humble-turtlebot3-navigation2 ros-humble-sensor-msgs ros-humble-std-srvs
+sudo apt install -y python3-colcon-common-extensions python3-opencv \
+  ros-humble-navigation2 ros-humble-nav2-bringup ros-humble-nav2-msgs \
+  ros-humble-turtlebot3-gazebo ros-humble-turtlebot3-navigation2 \
+  ros-humble-sensor-msgs ros-humble-std-srvs ros-humble-cv-bridge
 mkdir -p ~/final_ws/src
 # Copy this repository's final_ws/src/* into ~/final_ws/src/
 cd ~/final_ws
@@ -88,20 +115,60 @@ source install/setup.bash
 
 ## Run
 
-Terminal 1 — Gazebo:
+The supplied world file reuses the stock `turtlebot3_world` model and adds three
+collision-free yellow floor pads. The stock walls and floor layout are not edited.
+The Waffle Pi model is used because this variant supplies the RGB camera needed
+for visual docking.
+
+Terminal 1 — Gazebo server with the project world:
 
 ```bash
 source /opt/ros/humble/setup.bash
-export TURTLEBOT3_MODEL=waffle
-ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
+export TURTLEBOT3_MODEL=waffle_pi
+export GAZEBO_MODEL_PATH="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo/models:${GAZEBO_MODEL_PATH:-}"
+ros2 launch gazebo_ros gzserver.launch.py world:=$PWD/final_ws/worlds/turtlebot3_docking.world
 ```
 
-Terminal 2 — Nav2 using the map produced in the earlier mapping experiment:
+Terminal 2 — Gazebo GUI:
+
+```bash
+source /opt/ros/humble/setup.bash
+ros2 launch gazebo_ros gzclient.launch.py
+```
+
+Terminal 3 — robot state publisher:
+
+```bash
+source /opt/ros/humble/setup.bash
+export TURTLEBOT3_MODEL=waffle_pi
+ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true
+```
+
+Terminal 4 — spawn the Waffle Pi model (run after the Gazebo `/spawn_entity`
+service is available):
+
+```bash
+source /opt/ros/humble/setup.bash
+MODEL_SHARE="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
+ros2 run gazebo_ros spawn_entity.py -entity waffle_pi \
+  -file "$MODEL_SHARE/models/turtlebot3_waffle_pi/model.sdf" \
+  -x -2.0 -y -0.5 -z 0.01
+```
+
+Verify the two sensor streams:
+
+```bash
+ros2 topic type /scan
+ros2 topic type /camera/image_raw
+ros2 topic hz /camera/image_raw
+```
+
+Terminal 5 — Nav2 using the course map:
 
 ```bash
 source /opt/ros/humble/setup.bash
 source ~/final_ws/install/setup.bash
-export TURTLEBOT3_MODEL=waffle
+export TURTLEBOT3_MODEL=waffle_pi
 ros2 launch turtlebot3_navigation2 navigation2.launch.py \
   use_sim_time:=true map:=$HOME/lab3_ws/map.yaml
 ```
@@ -109,7 +176,7 @@ ros2 launch turtlebot3_navigation2 navigation2.launch.py \
 Set the robot's initial pose in RViz with **2D Pose Estimate**. Wait for AMCL and
 Nav2 lifecycle nodes to become active.
 
-Terminal 3 — inspection scheduler and station task:
+Terminal 6 — inspection scheduler, visual docking and station task:
 
 ```bash
 source /opt/ros/humble/setup.bash
@@ -117,20 +184,29 @@ source ~/final_ws/install/setup.bash
 ros2 launch inspection_robot inspection.launch.py
 ```
 
-Terminal 4 — query status:
+Terminal 7 — query status and check that docking service is available:
 
 ```bash
 source /opt/ros/humble/setup.bash
 source ~/final_ws/install/setup.bash
 ros2 run inspection_robot inspection_cli status query
+ros2 service list | grep '/inspection/dock'
 ```
 
-Submit at least three reachable map-frame stations. Replace the sample coordinates
-with points verified on the course map:
+The marker centers in `worlds/turtlebot3_docking.world` are Gazebo-world
+coordinates: A=(-1.50,-0.50), B=(-1.00,-0.50), C=(-0.50,-0.50). The sample
+pre-docking goals below assume the map frame is aligned with Gazebo world and the
+robot approaches each marker along +X. If the course map has a non-identity
+map-to-world transform, calibrate marker positions and map-frame goals before
+running. Do not treat these example coordinates as proven reachable on an
+uninspected course map.
+
+Submit at least three map-frame pre-docking poses (roughly 0.5 m before the marker,
+facing it):
 
 ```bash
 ros2 run inspection_robot inspection_cli submit \
-  --stations "A:x1,y1,yaw1;B:x2,y2,yaw2;C:x3,y3,yaw3" \
+  --stations "A:-2.0,-0.5,0.0;B:-1.5,-0.5,0.0;C:-1.0,-0.5,0.0" \
   --ros-args -p use_sim_time:=true
 ```
 
@@ -142,10 +218,21 @@ ros2 run inspection_robot inspection_cli status enable
 ros2 run inspection_robot inspection_cli cancel
 ```
 
+## Docking parameters
+
+The docking node exposes `target_area_fraction`, `area_tolerance`,
+`lateral_tolerance`, `angle_tolerance_deg`, `stable_frames`, `max_duration`,
+`camera_timeout`, `kp_lateral`, `kp_angle`, `kp_area`, and linear/angular
+speed limits. The defaults are conservative starting values, not calibrated
+measurements; tune them against the actual camera image and marker scale. Save
+the `[DOCK_ERROR]` log sequence and compare the robot's final AMCL pose across
+repeated docking trials and after manually moving the robot away from the marker.
+
 ## Important verification boundary
 
-The source package and interfaces are provided here, but a successful colcon build
-and a real three-station TurtleBot3/Nav2 run must be verified in the target ROS 2
-Humble environment with the actual course map. Do not use arbitrary coordinates as
-evidence of successful navigation. Capture the terminal state log, action feedback
-and result, station LaserScan results, and RViz/Gazebo screenshots during that run.
+The code and project world are provided, but a successful colcon build and a real
+three-station TurtleBot3/Nav2/visual-docking run must be verified in the target
+ROS 2 Humble environment with the actual course map. Do not use arbitrary
+coordinates or unrun simulated data as evidence. Capture the state log, docking
+error series, action feedback/result, station LaserScan results, and RViz/Gazebo
+screenshots during that run.
