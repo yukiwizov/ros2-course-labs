@@ -96,16 +96,16 @@ string message
 
 Request：
 
-- `query)：查询当前状态。
-- `enable)：恢复接收新巡检任务。
-- `disable)：停止接收新任务；若当前仍有任务执行则拒绝禁用。
+- `query`：查询当前状态。
+- `enable`：恢复接收新巡检任务。
+- `disable`：停止接收新任务；若当前仍有任务执行则拒绝禁用。
 
 Response：
 
-- `success)：请求是否成功执行。
-- `state)：当前状态。
-- `accepting_tasks)：当前是否可以接受新任务。
-- `message)：可读说明。
+- `success`：请求是否成功执行。
+- `state`：当前状态。
+- `accepting_tasks`：当前是否可以接受新任务。
+- `message`：可读说明。
 
 ## 四、状态机设计
 
@@ -140,7 +140,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准取消服务请求取消当前
 
 ## 五、工位检查内容
 
-工位任务节点独立运行，订阅 `/scan) 并提供标准服务 `/inspection/perform)。收到检查请求后：
+工位任务节点独立运行，订阅 `/scan` 并提供标准服务 `/inspection/perform`。收到检查请求后：
 
 1. 检查是否收到过 LaserScan。
 2. 检查最近一帧数据是否在设定超时时间内（默认 2.0 秒）。
@@ -151,7 +151,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准取消服务请求取消当前
 
 ## 六、构建与运行步骤
 
-详细终端命令见 `final_ws/README.md)。实际运行按以下顺序：
+详细终端命令见 `final_ws/README.md`。实际运行按以下顺序：
 
 1. 启动 Gazebo 中的 TurtleBot3 Waffle。
 2. 使用 `~/lab3_ws/map.yaml` 启动 Nav2。
