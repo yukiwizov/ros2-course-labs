@@ -98,6 +98,7 @@ class InspectionScheduler(Node):
     def _status_callback(self, request, response):
         command = request.command.strip().lower()
         with self._lock:
+            previous_state = self._state
             if command == 'enable':
                 self._enabled = True
                 if not self._active:
@@ -123,6 +124,10 @@ class InspectionScheduler(Node):
                     'Unsupported command. Use query, enable, or disable.')
             response.state = self._state
             response.accepting_tasks = self._enabled and not self._active
+        if previous_state != response.state:
+            self.get_logger().info(
+                f'[STATE] {previous_state} -> {response.state} | '
+                f'status command={command}')
         self.get_logger().info(
             f'[STATUS] command={command} state={response.state} '
             f'accepting_tasks={response.accepting_tasks}')
@@ -176,15 +181,18 @@ class InspectionScheduler(Node):
         nav_goal = NavigateToPose.Goal()
         nav_goal.pose = copy.deepcopy(pose)
         send_future = self.nav_client.send_goal_async(nav_goal)
-        nav_handle = self._wait_future(send_future, 10.0, goal_handle)
+        # Resolve the goal response before honoring cancellation so an accepted
+        # Nav2 goal can always be canceled explicitly.
+        nav_handle = self._wait_future(send_future, 10.0)
         if nav_handle is None:
-            if goal_handle.is_cancel_requested:
-                raise TaskCanceled()
             self.get_logger().error('Timed out waiting for Nav2 goal response.')
             return False
         if not nav_handle.accepted:
             self.get_logger().warning('Nav2 rejected a station navigation goal.')
             return False
+        if goal_handle.is_cancel_requested:
+            self._wait_future(nav_handle.cancel_goal_async(), 5.0)
+            raise TaskCanceled()
 
         result_future = nav_handle.get_result_async()
         deadline = time.monotonic() + timeout
