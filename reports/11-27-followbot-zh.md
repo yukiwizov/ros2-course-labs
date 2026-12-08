@@ -1,7 +1,7 @@
 # 实验报告：视觉 Follow-bot
 
-**姓名：**（填写）  
-**学号：**（填写）  
+**姓名：** ykkkk  
+**学号：** 23333  
 **实验日期：** 2026-12-02（GitHub Actions Gazebo 自动化仿真；个人现场日期请按实际填写）  
 **环境：** Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic 11.10.2（GitHub Actions 自动化验证环境）
 
