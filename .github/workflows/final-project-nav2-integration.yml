@@ -48,6 +48,7 @@ jobs:
             xvfb xterm imagemagick
       - name: Build final project interfaces and nodes
         run: |
+          export PATH=/usr/bin:$PATH
           source /opt/ros/humble/setup.bash
           colcon build --base-paths final_ws/src/inspection_interfaces final_ws/src/inspection_robot \
             --build-base /tmp/final-project-build --install-base /tmp/final-project-install
