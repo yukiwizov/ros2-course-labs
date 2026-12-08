@@ -127,7 +127,7 @@ timeout --kill-after=5s 10s import -window root "$OUT/inspection_success.png"
 echo '[5/5] Canceling a second in-progress task from a separate CLI process'
 set +e
 timeout --signal=INT --kill-after=10s 120s ros2 run inspection_robot inspection_cli submit \
-  --stations "CancelA:-2.5,-0.5,0.0;CancelB:-2.0,-0.5,0.0;CancelC:-1.5,-0.5,0.0" \
+  --stations "CancelA:-1.5,-1.5,1.5707963;CancelB:-1.5,-0.5,1.5707963;CancelC:-1.5,0.5,1.5707963" \
   --ros-args -p use_sim_time:=true >"$OUT/inspection_cancel_client.log" 2>&1 &
 CLIENT_PID=$!
 set -e
@@ -148,7 +148,7 @@ fi
 sleep 0.5
 set +e
 ros2 run inspection_robot inspection_cli submit \
-  --stations "RejectedA:-2.5,-0.5,0.0;RejectedB:-2.0,-0.5,0.0;RejectedC:-1.5,-0.5,0.0" \
+  --stations "RejectedA:-1.5,-1.5,1.5707963;RejectedB:-1.5,-0.5,1.5707963;RejectedC:-1.5,0.5,1.5707963" \
   --ros-args -p use_sim_time:=true >"$OUT/concurrent_rejection.log" 2>&1
 REJECT_STATUS=$?
 set -e
