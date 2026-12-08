@@ -6,6 +6,7 @@ import time
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
@@ -29,7 +30,7 @@ class StationTaskNode(Node):
 
         self.create_subscription(
             LaserScan, str(self.get_parameter('scan_topic').value),
-            self._scan_callback, 10)
+            self._scan_callback, qos_profile_sensor_data)
         self.station_ack_pub = self.create_publisher(
             String, str(self.get_parameter('station_ack_topic').value), 10)
         self.create_subscription(
