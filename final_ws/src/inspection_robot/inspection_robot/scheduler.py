@@ -324,12 +324,16 @@ class InspectionScheduler(Node):
                             f'Retrying inspection at {name}, attempt {attempt + 1}.')
                         ok, message = self._inspect(name, goal_handle)
                         if ok:
+                            self._transition(
+                                'INSPECTING',
+                                f'Inspection recovered at station {name}.')
                             break
                 results.append(f'{name}: {message}')
                 if not ok:
                     failures.append(f'{name}: inspection failed.')
                 self._publish_feedback(
-                    goal_handle, 'INSPECTING', index + 1, total, name, message)
+                    goal_handle, 'INSPECTING' if ok else 'RECOVERING',
+                    index + 1, total, name, message)
 
             if goal_handle.is_cancel_requested:
                 raise TaskCanceled()
