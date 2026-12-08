@@ -78,6 +78,7 @@ class InspectionScheduler(Node):
     def _amcl_callback(self, message):
         pose = PoseStamped()
         pose.header = copy.deepcopy(message.header)
+        pose.header.stamp = self.get_clock().now().to_msg()
         if not pose.header.frame_id:
             pose.header.frame_id = str(self.get_parameter('frame_id').value)
         pose.pose = copy.deepcopy(message.pose.pose)
