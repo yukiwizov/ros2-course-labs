@@ -123,6 +123,10 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             world_target.mkdir()
             shutil.copy2(ROOT / "final_ws/worlds/turtlebot3_docking.world",
                          world_target / "turtlebot3_docking.world")
+            scripts_target = staging / "scripts"
+            scripts_target.mkdir()
+            shutil.copy2(ROOT / "scripts/evaluate_docking_repeatability.py",
+                         scripts_target / "evaluate_docking_repeatability.py")
         if lab_key == "11-13":
             shutil.copy2(ROOT / "labs/11-13-teleop-wander/rosbag_qos.yaml", staging / "rosbag_qos.yaml")
         if lab_key == "11-27":
