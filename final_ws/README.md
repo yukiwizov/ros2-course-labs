@@ -130,7 +130,8 @@ with points verified on the course map:
 
 ```bash
 ros2 run inspection_robot inspection_cli submit \
-  --stations "A:x1,y1,yaw1;B:x2,y2,yaw2;C:x3,y3,yaw3"
+  --stations "A:x1,y1,yaw1;B:x2,y2,yaw2;C:x3,y3,yaw3" \
+  --ros-args -p use_sim_time:=true
 ```
 
 Other client commands:
