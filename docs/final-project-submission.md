@@ -4,9 +4,9 @@
 
 本次期末项目的主交付对象是 `final_ws/src/` 中的自主巡检系统，不是此前 11 月 27 日的视觉 Follow-bot。旧实验保留在原目录中，作为课程前置实验与技术基础。
 
-项目运行环境：Ubuntu 22.04、ROS 2 Humble、TurtleBot3 Waffle、Gazebo、Nav2，以及课程前序实验生成的 `~/lab3_ws/map.yaml` 和 `map.pgm`。
+项目运行环境：Ubuntu 22.04、ROS 2 Humble、TurtleBot3 Waffle Pi、Gazebo Classic、Nav2、OpenCV/`cv_bridge`，以及课程前序实验生成的 `~/lab3_ws/map.yaml` 和 `map.pgm`。
 
-核心闭环：命令行客户端提交包含至少三个工位的 Action goal；调度节点依次通过 Nav2 的 `/navigate_to_pose` 到达工位；每个工位调用独立检查服务；feedback 持续回报进度；完成后返回任务开始时的 AMCL 位姿并返回 result。
+核心闭环：命令行客户端提交至少三个工位的 Action goal；调度节点依次通过 Nav2 到达各工位预停靠位姿；视觉停靠节点识别黄色地面标记并控制小车低速微调；只有视觉偏差稳定收敛后，调度节点才调用独立 LaserScan 工位检查服务；feedback 持续回报进度；任务结束后返回任务开始时的 AMCL 位姿并返回 result。
 
 ## 2. 本分支新增实现
 
@@ -14,80 +14,93 @@
 
 位置：`final_ws/src/inspection_interfaces/`
 
-- `action/Inspection.action`
-  - Goal：`station_names` 与 `station_poses`，分别表示有序工位名称和地图坐标，长度必须相同且不少于 3。
-  - Feedback：当前状态、已完成工位数、总工位数、当前工位、执行细节。
-  - Result：整体成功标志、任务摘要、逐工位检查/异常结果。
-- `srv/RobotStatus.srv`
-  - Request：`query`、`enable`、`disable`。
-  - Response：操作结果、当前状态、是否接受新任务、说明信息。
+- `action/Inspection.action`：提交有序工位名称和 map-frame 预停靠位姿；返回任务汇总和逐站结果；反馈当前状态与进度。
+- `srv/RobotStatus.srv`：支持 `query`、`enable`、`disable`，返回当前状态和接单能力。
+- `srv/DockStation.srv`：请求视觉停靠指定工位，返回成功标志、横向误差、面积误差、角度误差、迭代次数和说明。
 
 ### 2.2 机器人包：`inspection_robot`
 
 位置：`final_ws/src/inspection_robot/`
 
-- `scheduler.py`：唯一任务调度与 Action 服务端；通过 Nav2 ActionClient 导航；串行调用工位检查；处理取消、并发拒绝和异常重试；记录状态转移。
-- `station_task.py)：独立工位检查节点，订阅当前工位名称与 `/scan)，通过 `/inspection/perform` 服务检查 LaserScan 新鲜度和有效采样数，返回检查结果。
-- `cli.py)：统一命令行客户端，支持 `submit`、`status query/enable/disable)、`cancel`。
-- `launch/inspection.launch.py`：同时启动调度节点和独立工位任务节点，并启用 Gazebo 仿真时钟。
+- `scheduler.py`：唯一任务调度与 Action 服务端；通过 Nav2 ActionClient 导航；依次调用视觉停靠与工位检查；处理取消、并发拒绝和异常重试；记录状态转移。
+- `docking.py`：订阅 Waffle Pi RGB 相机 `/camera/image_raw`，通过 HSV 黄色分割、轮廓筛选和最小外接矩形提取标记中心、面积与角度；采用限速比例控制发布微调速度；检查前方 LaserScan 安全距离；在误差连续稳定后返回成功。
+- `station_task.py`：独立工位检查节点，订阅 `/scan`，通过 `/inspection/perform` 服务检查 LaserScan 新鲜度和有效采样数。
+- `cli.py`：统一命令行客户端，支持 `submit`、`status query/enable/disable)、`cancel`。
+- `launch/inspection.launch.py`：同时启动调度节点、视觉停靠节点和独立工位任务节点。
+- `final_ws/worlds/turtlebot3_docking.world`：复用原始 TurtleBot3 世界模型并增加三个无碰撞黄色地面标记，不修改原有墙体模型。
 
 ### 2.3 调度策略
 
+- 控制权：Nav2 导航结束后，视觉停靠节点才接管 `/cmd_vel`；停靠服务返回成功并停止底盘后，才调用工位检查服务。
 - 并发策略：拒绝第二个同时到达的巡检任务；不排队、不抢占，防止多个任务同时驱动底盘。
-- 取消策略：客户端调用 ROS 2 Action 标准 cancel service；调度节点取消当前 Nav2 goal，任务结束后释放活动任务锁并回到 IDLE。
-- 导航异常：进入 RECOVERING，按参数 `recovery_attempts` 重试；重试仍失败则记录跳过该工位并继续后续工位。
+- 取消策略：客户端调用 ROS 2 Action 标准 cancel service；调度节点取消当前 Nav2 goal，并向视觉停靠节点发布停止请求；任务结束后释放活动任务锁并回到 IDLE。
+- 导航异常：进入 RECOVERING，按参数 `recovery_attempts` 重试；重试仍失败则记录跳过该工位。
+- 停靠异常：标记不可见、相机过期、前方障碍过近或微调超时均会发布零速度；按配置重试，耗尽后跳过该站检查。
 - 检查异常：进入 RECOVERING，重试检查；仍失败则记录失败并继续。
-- 返回策略：任务开始时保存 AMCL 初始位姿，所有工位处理完后通过 Nav2 返回该位姿。
-- 安全前提：没有收到 AMCL 初始位姿时拒绝任务；任务取消时先请求取消活动 Nav2 目标。
+- 返回策略：任务开始时保存 AMCL 初始位姿，所有工位处理后通过 Nav2 返回该位姿。
+- 安全前提：没有收到 AMCL 初始位姿时拒绝任务；停靠速度受限并具有前方 LaserScan 安全阈值。
 
 ## 3. 状态机
 
 | 状态 | 含义 | 主要转移条件 |
 |---|---|---|
 | IDLE | 空闲，等待新任务 | 接受有效 Action goal 后进入 NAVIGATING |
-| NAVIGATING | Nav2 前往当前工位 | 到达后进入 INSPECTING；失败进入 RECOVERING |
+| NAVIGATING | Nav2 前往预停靠位姿 | 到达后进入 DOCKING；失败进入 RECOVERING |
+| DOCKING | 相机识别黄色标记并进行微调 | 误差连续稳定进入阈值后进入 INSPECTING；异常进入 RECOVERING |
 | INSPECTING | 调用独立工位检查服务 | 完成后前往下一工位；失败进入 RECOVERING |
-| RECOVERING | 导航或检查异常恢复 | 重试；耗尽后记录结果并继续后续工位 |
+| RECOVERING | 导航、对准或检查异常恢复 | 重试；耗尽后记录结果并继续后续工位 |
 | RETURNING | 返回任务开始时的 AMCL 位姿 | 返回完成或失败后结束任务 |
 | DISABLED | 通过状态服务禁用接单 | enable 后恢复 IDLE |
 
-每次状态转移均使用 `[STATE]` 前缀写入调度节点日志。取消路径最终回到 IDLE（若此前已禁用则回到 DISABLED）。
+每次状态转移均使用 `[STATE]` 前缀写入调度节点日志。视觉节点使用 `[DOCK_ERROR]` 记录误差变化，并在稳定收敛后记录 `[DOCK] success`。
 
 ## 4. 构建与运行
 
 完整命令见 [final_ws/README.md](../final_ws/README.md)。核心顺序：
 
-1. 启动 TurtleBot3 Gazebo。
-2. 使用课程地图启动 Nav2。
-3. 在 RViz 中通过 2D Pose Estimate 设置初始位姿，等待 AMCL 和 Nav2 激活。
-4. 启动 `inspection_robot` launch 文件。
-5. 用 CLI 查询状态并提交至少三个工位的巡检任务。
-6. 通过另一终端运行 `inspection_cli cancel` 验证取消路径。
+1. 使用项目 world 文件启动 Gazebo。
+2. 启动 Waffle Pi 的 robot_state_publisher 并生成机器人实体。
+3. 确认 `/scan` 和 `/camera/image_raw` 正常发布。
+4. 使用课程地图启动 Nav2，在 RViz 中通过 2D Pose Estimate 设置初始位姿。
+5. 启动 `inspection_robot` launch 文件。
+6. 查询状态并提交至少三个真实可达的 map-frame 预停靠位姿。
+7. 执行重复停靠与人为挪偏恢复测试。
+8. 通过另一终端运行 `inspection_cli cancel` 验证取消路径。
 
-工位坐标必须根据真实课程地图选取可达位置，不得把示例坐标或未运行的模拟数据当作现场实验结果。
+世界文件中的黄色标记坐标是 Gazebo world 坐标，Action goal 使用 map 坐标。若两坐标系存在偏移或旋转，必须先校准变换；README 中的示例位置不能替代实际地图验证。
 
 ## 5. 自动化验证
 
 - `.github/workflows/final-project-build.yml`：构建两个 ROS 2 包、检查 Python 语法、展示生成接口并运行 CLI 坐标解析 smoke test。
-- `.github/workflows/final-project-nav2-integration.yml`：使用此前 Gazebo mapping workflow 生成的真实地图，在 Gazebo + Nav2 中运行三工位巡检、返回起点、状态服务、并发拒绝和外部取消测试。
+- `.github/workflows/final-project-nav2-integration.yml`：在 Gazebo + Nav2 中运行相机话题检查、三工位巡检、视觉停靠、返回起点、状态服务、并发拒绝和外部取消测试。
 - `scripts/ci_gazebo_inspection.sh`：集成运行入口，输出日志、地图、截图和指标到 `/tmp/inspection_evidence/`。
 - `scripts/smoke_test_inspection_cli.py`：验证工位参数格式、工位数量、坐标有限性和姿态四元数。
 
-**验证边界：** 新增代码已经推送到 `final-project`，但在 GitHub Actions 对应 workflow 完成并取得结果前，不把构建或真实 Gazebo/Nav2 闭环标记为通过。CI 使用的地图 artifact 有保留期限；个人复现仍以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
+**验证边界：** 源码、世界文件和自动化流程已加入 `final-project` 分支；构建、视觉收敛、Gazebo/Nav2 闭环和重复停靠测试仍须以 GitHub Actions 与真实课程环境的运行结果为准。在没有实际运行记录前，不将任何待验证项目标记为通过。CI 使用的地图 artifact 可能有保留期限；个人复现以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
 
-## 6. 附加选做（15%）
+## 6. 15% 附加选做：工位精对准
 
-课程要求从“工位精对准”或“基于强化学习的 LaserScan 避障策略”中选择一项。当前主干先完成必做闭环；这两项尚未计入已完成成果，后续需明确选择并独立验证，不能把工位 LaserScan 数据检查误称为强化学习避障。
+本项目选择工位精对准，不实施强化学习 LaserScan 避障。选做验收材料应包括：
+
+1. Gazebo 中黄色地面标记的场景截图；
+2. 微调前后相机画面对比或连续视频；
+3. `[DOCK_ERROR]` 偏差数值随时间收敛的日志；
+4. 同一工位至少三次停靠后的 AMCL 位姿对比；
+5. 人为挪偏后重新对准的过程与最终位姿；
+6. 证明 DockStation 成功后才调用工位检查服务的日志。
+
+上述材料必须实际采集。不得以代码存在或单次未验证的运行替代重复性验收。
 
 ## 7. 提交包清单
 
 最终压缩包按“学号+姓名”命名，至少包含：
 
 1. `final_ws/src/` 整个源码目录（不含 build、install、log）。
-2. 中文实验报告：`reports/final-project-inspection-zh.md`。
-3. 启动说明：`final_ws/README.md`。
-4. 三工位巡检的 Gazebo/RViz 截图、Action feedback/result、状态序列日志。
-5. 取消、并发拒绝、异常恢复和返回起点的验证日志。
-6. 如选择附加选做，包含对应源码、参数/训练记录和验证证据。
+2. `final_ws/worlds/turtlebot3_docking.world` 世界文件。
+3. 中文实验报告：`reports/final-project-inspection-zh.md`。
+4. 启动说明：`final_ws/README.md`。
+5. 三工位巡检的 Gazebo/RViz 截图、Action feedback/result、状态序列日志。
+6. 视觉对准误差曲线/日志、重复停靠位姿对比、挪偏恢复证据。
+7. 取消、并发拒绝、异常恢复和返回起点的验证日志。
 
 姓名：`ykkkk`（临时值）；学号：`23333`（临时值）。提交前按实际信息替换。现场实验日期、真实坐标、截图和结果必须按实际运行记录填写。
