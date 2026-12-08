@@ -207,20 +207,25 @@ class InspectionScheduler(Node):
         if not nav_handle.accepted:
             self.get_logger().warning('Nav2 rejected a station navigation goal.')
             return False
+        result_future = nav_handle.get_result_async()
         if goal_handle.is_cancel_requested:
             self._wait_future(nav_handle.cancel_goal_async(), 5.0)
+            self._wait_future(result_future, 5.0)
             raise TaskCanceled()
 
-        result_future = nav_handle.get_result_async()
         deadline = time.monotonic() + timeout
         while not result_future.done():
             if goal_handle.is_cancel_requested:
                 cancel_future = nav_handle.cancel_goal_async()
                 self._wait_future(cancel_future, 5.0)
+                # Do not release the scheduler until Nav2 reports a terminal
+                # result for the canceled goal.
+                self._wait_future(result_future, 5.0)
                 raise TaskCanceled()
             if time.monotonic() >= deadline:
                 cancel_future = nav_handle.cancel_goal_async()
                 self._wait_future(cancel_future, 5.0)
+                self._wait_future(result_future, 5.0)
                 self.get_logger().error('Nav2 navigation timed out; goal canceled.')
                 return False
             time.sleep(0.05)
