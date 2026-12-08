@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eo pipefail
 
 export PATH=/usr/bin:$PATH
 source /opt/ros/humble/setup.bash
