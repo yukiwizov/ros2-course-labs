@@ -46,6 +46,8 @@ class InspectionScheduler(Node):
         self._enabled = True
         self._state = 'IDLE'
         self._initial_pose = None
+        self._expected_station = None
+        self._station_ack_event = threading.Event()
         self._callback_group = ReentrantCallbackGroup()
         self._nav_group = ReentrantCallbackGroup()
 
@@ -55,6 +57,9 @@ class InspectionScheduler(Node):
             PoseWithCovarianceStamped,
             str(self.get_parameter('amcl_pose_topic').value),
             self._amcl_callback, 10, callback_group=self._callback_group)
+        self.create_subscription(
+            String, '/inspection/active_station', self._station_ack_callback,
+            10, callback_group=self._callback_group)
         self.nav_client = ActionClient(
             self, NavigateToPose,
             str(self.get_parameter('navigate_action').value),
@@ -84,6 +89,11 @@ class InspectionScheduler(Node):
         pose.pose = copy.deepcopy(message.pose.pose)
         with self._lock:
             self._initial_pose = pose
+
+    def _station_ack_callback(self, message):
+        with self._lock:
+            if message.data == self._expected_station:
+                self._station_ack_event.set()
 
     def _transition(self, state, detail):
         with self._lock:
@@ -221,12 +231,18 @@ class InspectionScheduler(Node):
                 raise TaskCanceled()
             if time.monotonic() >= deadline:
                 return False, 'Station inspection service is not ready.'
+        with self._lock:
+            self._expected_station = station_name
+            self._station_ack_event.clear()
         station = String()
         station.data = station_name
         self.station_pub.publish(station)
-        # Allow the station node's independent topic subscription to observe
-        # the selected station before its Trigger request is serviced.
-        time.sleep(0.1)
+        acknowledgement_deadline = time.monotonic() + 3.0
+        while not self._station_ack_event.wait(0.1):
+            if goal_handle.is_cancel_requested:
+                raise TaskCanceled()
+            if time.monotonic() >= acknowledgement_deadline:
+                return False, 'Station task node did not acknowledge the selected station.'
         future = self.station_client.call_async(Trigger.Request())
         response = self._wait_future(future, timeout, goal_handle)
         if response is None:
@@ -321,6 +337,8 @@ class InspectionScheduler(Node):
             if not self._navigate(return_pose, goal_handle):
                 failures.append('Return-to-start navigation failed.')
                 results.append('START: return navigation failed.')
+            if goal_handle.is_cancel_requested:
+                raise TaskCanceled()
 
             result = Inspection.Result()
             result.station_results = results
