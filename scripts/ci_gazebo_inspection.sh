@@ -120,6 +120,14 @@ grep -q '\[DOCK\] success station=B' "$OUT/inspection_scheduler.log"
 grep -q '\[DOCK\] success station=C' "$OUT/inspection_scheduler.log"
 grep -q '\[DOCK_ERROR\]' "$OUT/inspection_scheduler.log"
 grep -q 'DOCKING' "$OUT/inspection_scheduler.log"
+mkdir -p "$OUT/docking_repeatability"
+ /usr/bin/python3 scripts/evaluate_docking_repeatability.py \
+   --station A --x -1.5 --y -1.5 --yaw 1.5707963 \
+   --staging-x -2.0 --staging-y -0.5 --staging-yaw 0.0 \
+   --trials 3 --output-dir "$OUT/docking_repeatability" \
+   > "$OUT/docking_repeatability.log" 2>&1
+cat "$OUT/docking_repeatability.log"
+grep -q 'repeatability=PASS' "$OUT/docking_repeatability/docking_repeatability_metrics.txt"
 grep -q 'RETURNING' "$OUT/inspection_scheduler.log"
 grep -q 'task finished' "$OUT/inspection_scheduler.log"
 timeout --kill-after=5s 10s import -window root "$OUT/inspection_success.png"
