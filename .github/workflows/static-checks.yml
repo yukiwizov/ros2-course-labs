@@ -39,3 +39,14 @@ jobs:
           for script in scripts/*.sh; do
             bash -n "$script"
           done
+      - name: Smoke-test final-project submission archive
+        run: |
+          python scripts/package_submission.py --student-id 23333 --name ykkkk \
+            --lab final-project --output-dir /tmp/final-project-package
+          test -s /tmp/final-project-package/23333ykkkk-final-project.zip
+      - name: Upload final-project source package draft
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-project-source-package-draft
+          path: /tmp/final-project-package/23333ykkkk-final-project.zip
+          if-no-files-found: error
