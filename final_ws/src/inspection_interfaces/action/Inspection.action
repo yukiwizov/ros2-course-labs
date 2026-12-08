@@ -1,0 +1,13 @@
+# Ordered inspection stations. Names and poses must have the same length.
+string[] station_names
+geometry_msgs/PoseStamped[] station_poses
+---
+bool success
+string summary
+string[] station_results
+---
+string state
+uint32 completed_stations
+uint32 total_stations
+string current_station
+string detail
