@@ -26,7 +26,7 @@ class TaskCanceled(Exception):
 
 
 class InspectionScheduler(Node):
-    STATES = ('IDLE', 'NAVIGATING', 'INSPECTING', 'RECOVERING', 'RETURNING')
+    STATES = ('IDLE', 'NAVIGATING', 'DOCKING', 'INSPECTING', 'RECOVERING', 'RETURNING')
 
     def __init__(self):
         super().__init__('inspection_scheduler')
