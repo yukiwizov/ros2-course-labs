@@ -109,9 +109,15 @@ class VisualDockingNode(Node):
                 marker_area, rect = min(
                     candidates,
                     key=lambda item: abs(item[0] / image_area - target_area))
-                (cx, cy), (rw, rh), angle = rect
-                if rw < rh:
-                    angle += 90.0
+                (cx, cy), (rw, rh), _rect_angle = rect
+                # PCA gives the major-axis angle independent of OpenCV's
+                # version-specific minAreaRect width/height angle convention.
+                contour_points = contour.reshape(-1, 2).astype(np.float32)
+                covariance = np.cov(contour_points.T)
+                eigenvalues, eigenvectors = np.linalg.eigh(covariance)
+                major_axis = eigenvectors[:, int(np.argmax(eigenvalues))]
+                angle = math.degrees(math.atan2(
+                    float(major_axis[1]), float(major_axis[0])))
                 while angle > 90.0:
                     angle -= 180.0
                 while angle < -90.0:
