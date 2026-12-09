@@ -49,6 +49,8 @@ class VisualDockingNode(Node):
         self._lock = threading.RLock()
         self._latest_detection = None
         self._latest_image_time = None
+        self._image_count = 0
+        self._last_mask_pixels = 0
         self._front_obstacle = float('inf')
         self._cancel_requested = threading.Event()
         self._service_group = ReentrantCallbackGroup()
@@ -68,7 +70,8 @@ class VisualDockingNode(Node):
             DockStation, str(self.get_parameter('dock_service').value),
             self._dock_callback, callback_group=self._service_group)
         self.get_logger().info(
-            'Visual docking ready; waiting for camera frames and yellow markers.')
+            f'Visual docking ready; image_topic={self.get_parameter("image_topic").value} '
+            'waiting for camera frames and yellow markers.')
 
     def _image_callback(self, message):
         try:
@@ -80,8 +83,8 @@ class VisualDockingNode(Node):
             hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
             # Yellow floor tape/paint under ordinary Gazebo lighting.
             mask = cv2.inRange(
-                hsv, np.array([18, 90, 90], dtype=np.uint8),
-                np.array([38, 255, 255], dtype=np.uint8))
+                hsv, np.array([15, 65, 55], dtype=np.uint8),
+                np.array([42, 255, 255], dtype=np.uint8))
             kernel = np.ones((5, 5), np.uint8)
             mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
             mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
@@ -99,7 +102,7 @@ class VisualDockingNode(Node):
                 ratio = max(width, height) / max(1.0, min(width, height))
                 if ratio < 1.15 or ratio > 4.5:
                     continue
-                candidates.append((area, rect))
+                candidates.append((area, rect, contour))
             detection = None
             if candidates:
                 image_area = float(frame.shape[0] * frame.shape[1])
@@ -107,13 +110,13 @@ class VisualDockingNode(Node):
                 # Several pads can be visible at once. Select the candidate whose
                 # apparent size best matches the expected docking distance, rather
                 # than blindly following the nearest/previous station marker.
-                marker_area, rect = min(
+                marker_area, rect, marker_contour = min(
                     candidates,
                     key=lambda item: abs(item[0] / image_area - target_area))
                 (cx, cy), (rw, rh), _rect_angle = rect
                 # PCA gives the major-axis angle independent of OpenCV's
                 # version-specific minAreaRect width/height angle convention.
-                contour_points = contour.reshape(-1, 2).astype(np.float32)
+                contour_points = marker_contour.reshape(-1, 2).astype(np.float32)
                 covariance = np.cov(contour_points.T)
                 eigenvalues, eigenvectors = np.linalg.eigh(covariance)
                 major_axis = eigenvectors[:, int(np.argmax(eigenvalues))]
@@ -132,6 +135,15 @@ class VisualDockingNode(Node):
             with self._lock:
                 self._latest_detection = detection
                 self._latest_image_time = time.monotonic()
+                self._image_count += 1
+                self._last_mask_pixels = int(cv2.countNonZero(mask))
+                image_count = self._image_count
+                mask_pixels = self._last_mask_pixels
+            if image_count == 1 or image_count % 100 == 0:
+                self.get_logger().info(
+                    f'[CAMERA] frames={image_count} resolution={frame.shape[1]}x{frame.shape[0]} '
+                    f'yellow_mask_pixels={mask_pixels} candidates={len(candidates)} '
+                    f'detected={detection is not None}')
         except Exception as exc:
             self.get_logger().warning(f'Camera frame conversion failed: {exc}')
 
