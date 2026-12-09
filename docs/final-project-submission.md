@@ -23,7 +23,7 @@
 位置：`final_ws/src/inspection_robot/`
 
 - `scheduler.py`：唯一任务调度与 Action 服务端；通过 Nav2 ActionClient 导航；依次调用视觉停靠与工位检查；处理取消、并发拒绝和异常重试；记录状态转移。
-- `docking.py`：订阅 Waffle Pi RGB 相机 `/camera/image_raw`，通过 HSV 黄色分割、轮廓筛选和最小外接矩形提取标记中心、面积与角度；记录相机帧和候选检测数量用于诊断，采用限速比例控制发布微调速度；横向与距离误差来自相机图像，目标偏航角来自工位 Nav2 goal，当前偏航角来自 AMCL；检查前方 LaserScan 安全距离；在误差连续稳定后返回成功。
+- `docking.py`：订阅 Waffle Pi RGB 相机 `/camera/image_raw`，通过 HSV 黄色分割和轮廓筛选提取标记中心与面积；记录相机帧和候选检测数量用于诊断，采用限速比例控制发布微调速度；横向与距离误差来自相机图像，目标偏航角来自工位 Nav2 goal，当前偏航角来自 AMCL；检查前方 LaserScan 安全距离；在误差连续稳定后返回成功。
 - `station_task.py`：独立工位检查节点，订阅 `/scan`，通过 `/inspection/perform` 服务检查 LaserScan 新鲜度和有效采样数。
 - `cli.py`：统一命令行客户端，支持 `submit`、`status query/enable/disable)、`cancel`。
 - `launch/inspection.launch.py`：同时启动调度节点、视觉停靠节点和独立工位任务节点。
