@@ -94,6 +94,7 @@ class VisualDockingNode(Node):
             contours, _ = cv2.findContours(
                 mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
             candidates = []
+            contour_stats = []
             for contour in contours:
                 area = cv2.contourArea(contour)
                 if area < 60.0:
@@ -103,6 +104,7 @@ class VisualDockingNode(Node):
                 if min(width, height) < 3.0:
                     continue
                 ratio = max(width, height) / max(1.0, min(width, height))
+                contour_stats.append((area, ratio, width, height))
                 if ratio < 1.05 or ratio > 8.0:
                     continue
                 candidates.append((area, rect, contour))
@@ -147,7 +149,8 @@ class VisualDockingNode(Node):
                     f'[CAMERA] frames={image_count} resolution={frame.shape[1]}x{frame.shape[0]} '
                     f'yellow_mask_pixels={mask_pixels} candidates={len(candidates)} '
                     f'detected={detection is not None}'
-                    + (f' selected_ratio={selected_ratio:.2f}' if detection is not None else ''))
+                    + (f' selected_ratio={selected_ratio:.2f}' if detection is not None else '')
+                    + f' contours={[(round(a), round(r, 2), round(w, 1), round(h, 1)) for a, r, w, h in sorted(contour_stats, reverse=True)[:3]]}')
         except Exception as exc:
             self.get_logger().warning(f'Camera frame conversion failed: {exc}')
 
