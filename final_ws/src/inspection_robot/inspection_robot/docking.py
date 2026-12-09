@@ -13,11 +13,14 @@ import cv2
 import numpy as np
 import rclpy
 from cv_bridge import CvBridge
-from geometry_msgs.msg import Twist
+from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import (
+    QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile,
+    QoSReliabilityPolicy, qos_profile_sensor_data,
+)
 from sensor_msgs.msg import Image, LaserScan
 from std_msgs.msg import String
 
@@ -52,6 +55,8 @@ class VisualDockingNode(Node):
         self._latest_detection = None
         self._latest_frame = None
         self._latest_image_time = None
+        self._latest_amcl_yaw = None
+        self._latest_amcl_time = None
         self._image_count = 0
         self._last_mask_pixels = 0
         self._front_obstacle = float('inf')
@@ -63,6 +68,15 @@ class VisualDockingNode(Node):
         self.create_subscription(
             Image, str(self.get_parameter('image_topic').value),
             self._image_callback, qos_profile_sensor_data, callback_group=self._sensor_group)
+        amcl_pose_qos = QoSProfile(
+            history=QoSHistoryPolicy.KEEP_LAST,
+            depth=1,
+            reliability=QoSReliabilityPolicy.RELIABLE,
+            durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+        )
+        self.create_subscription(
+            PoseWithCovarianceStamped, '/amcl_pose',
+            self._amcl_callback, amcl_pose_qos, callback_group=self._sensor_group)
         self.create_subscription(
             LaserScan, str(self.get_parameter('scan_topic').value),
             self._scan_callback, qos_profile_sensor_data, callback_group=self._sensor_group)
@@ -76,6 +90,16 @@ class VisualDockingNode(Node):
         self.get_logger().info(
             f'Visual docking ready; image_topic={self.get_parameter("image_topic").value} '
             'waiting for camera frames and yellow markers.')
+
+    def _amcl_callback(self, message):
+        q = message.pose.pose.orientation
+        yaw = math.atan2(
+            2.0 * (q.w * q.z + q.x * q.y),
+            1.0 - 2.0 * (q.y * q.y + q.z * q.z),
+        )
+        with self._lock:
+            self._latest_amcl_yaw = yaw
+            self._latest_amcl_time = time.monotonic()
 
     def _camera_watchdog(self):
         with self._lock:
@@ -223,6 +247,7 @@ class VisualDockingNode(Node):
         area_tol = float(self.get_parameter('area_tolerance').value)
         lateral_tol = float(self.get_parameter('lateral_tolerance').value)
         angle_tol = float(self.get_parameter('angle_tolerance_deg').value)
+        target_yaw = float(request.target_yaw)
         stable_required = int(self.get_parameter('stable_frames').value)
         timeout = float(self.get_parameter('max_duration').value)
         camera_timeout = float(self.get_parameter('camera_timeout').value)
@@ -237,7 +262,8 @@ class VisualDockingNode(Node):
         stable_count = 0
         iterations = 0
         last_errors = (float('inf'), float('inf'), float('inf'))
-        self.get_logger().info(f'[DOCK] start station={station}')
+        self.get_logger().info(
+            f'[DOCK] start station={station} target_yaw={target_yaw:.4f} rad')
         self._save_debug_frame(station, 'start')
         try:
             while time.monotonic() - started < timeout:
@@ -248,7 +274,13 @@ class VisualDockingNode(Node):
                     detection = self._latest_detection
                     image_time = self._latest_image_time
                     obstacle = self._front_obstacle
+                    current_yaw = self._latest_amcl_yaw
                 if image_time is None or time.monotonic() - image_time > camera_timeout:
+                    self._publish_stop()
+                    stable_count = 0
+                    time.sleep(0.1)
+                    continue
+                if current_yaw is None:
                     self._publish_stop()
                     stable_count = 0
                     time.sleep(0.1)
@@ -267,7 +299,11 @@ class VisualDockingNode(Node):
 
                 lateral = detection['lateral']
                 area_error = target_area - detection['area']
-                angle_deg = detection['angle_deg']
+                heading_error = math.atan2(
+                    math.sin(target_yaw - current_yaw),
+                    math.cos(target_yaw - current_yaw),
+                )
+                angle_deg = math.degrees(heading_error)
                 last_errors = (lateral, area_error, angle_deg)
                 iterations += 1
                 aligned = (
@@ -281,7 +317,7 @@ class VisualDockingNode(Node):
                     stable_count = 0
                     linear = self._clamp(kp_area * area_error, max_v)
                     angular = self._clamp(
-                        -kp_x * lateral - kp_a * math.radians(angle_deg), max_w)
+                        -kp_x * lateral + kp_a * heading_error, max_w)
                     command = Twist()
                     command.linear.x = linear
                     command.angular.z = angular
@@ -290,7 +326,7 @@ class VisualDockingNode(Node):
                 self.get_logger().info(
                     f'[DOCK_ERROR] station={station} iteration={iterations} '
                     f'lateral={lateral:.4f} area_error={area_error:.4f} '
-                    f'angle_deg={angle_deg:.2f} stable={stable_count}')
+                    f'heading_error_deg={angle_deg:.2f} stable={stable_count}')
                 if stable_count >= stable_required:
                     self._publish_stop()
                     response.success = True
