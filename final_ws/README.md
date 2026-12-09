@@ -118,7 +118,7 @@ source install/setup.bash
 ## Run
 
 The supplied world file reuses the stock `turtlebot3_world` model and adds three
-collision-free yellow floor pads. The stock walls and floor layout are not edited.
+collision-free vertical yellow visual panels. The stock walls and floor layout are not edited.
 The Waffle Pi model is used because this variant supplies the RGB camera needed
 for visual docking.
 
@@ -196,7 +196,7 @@ ros2 service list | grep '/inspection/dock'
 ```
 
 The marker centers in `worlds/turtlebot3_docking.world` are Gazebo-world
-coordinates: A=(-1.50,-0.50), B=(-1.50,0.50), C=(-1.50,1.50). The sample
+coordinates: A=(-1.50,-0.85), B=(-1.50,0.15), C=(-1.50,1.15). The sample
 pre-docking goals below assume the map frame is aligned with Gazebo world and the
 robot approaches each marker along +Y. If the course map has a non-identity
 map-to-world transform, calibrate marker positions and map-frame goals before
