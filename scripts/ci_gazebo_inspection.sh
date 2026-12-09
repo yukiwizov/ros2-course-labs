@@ -62,6 +62,8 @@ for attempt in $(seq 1 45); do
 done
 timeout --kill-after=5s 20s ros2 topic echo /scan sensor_msgs/msg/LaserScan --once --qos-reliability best_effort >/dev/null
 timeout --kill-after=5s 20s ros2 topic echo /camera/image_raw sensor_msgs/msg/Image --once --qos-reliability best_effort >/dev/null
+ros2 topic info /camera/image_raw --verbose >"$OUT/camera_topic_info.txt"
+timeout --kill-after=3s 8s ros2 topic hz /camera/image_raw >"$OUT/camera_topic_hz.txt" 2>&1 || true
 
 echo '[1/5] Launching Nav2 with the previously generated course map'
 setsid ros2 launch turtlebot3_navigation2 navigation2.launch.py map:="$MAP_FILE" use_sim_time:=true >"$OUT/nav2_launch.log" 2>&1 &
@@ -88,6 +90,19 @@ done
 if [[ "$ready" != true ]]; then
   echo 'Inspection scheduler did not expose its action and status service.' >&2
   cat "$OUT/inspection_scheduler.log"
+  exit 1
+fi
+camera_callback_ready=false
+for attempt in $(seq 1 30); do
+  if grep -q '\\[CAMERA\\] frames=1' "$OUT/inspection_scheduler.log"; then
+    camera_callback_ready=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$camera_callback_ready" != true ]]; then
+  echo 'Gazebo camera topic exists, but the docking node received no image callback.' >&2
+  cat "$OUT/camera_topic_info.txt" "$OUT/camera_topic_hz.txt" "$OUT/inspection_scheduler.log"
   exit 1
 fi
 pose_ready=false
