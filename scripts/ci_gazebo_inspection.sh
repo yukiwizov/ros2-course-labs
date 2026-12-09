@@ -94,7 +94,7 @@ if [[ "$ready" != true ]]; then
 fi
 camera_callback_ready=false
 for attempt in $(seq 1 30); do
-  if grep -q '\\[CAMERA\\] frames=1' "$OUT/inspection_scheduler.log"; then
+  if grep -q '\[CAMERA\] frames=1' "$OUT/inspection_scheduler.log"; then
     camera_callback_ready=true
     break
   fi
