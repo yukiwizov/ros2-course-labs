@@ -6,7 +6,7 @@
 
 项目运行环境：Ubuntu 22.04、ROS 2 Humble、TurtleBot3 Waffle Pi、Gazebo Classic、Nav2、OpenCV/`cv_bridge`，以及课程前序实验生成的 `~/lab3_ws/map.yaml` 和 `map.pgm`。
 
-核心闭环：命令行客户端提交至少三个工位的 Action goal；调度节点依次通过 Nav2 到达各工位预停靠位姿；视觉停靠节点识别黄色地面标记并控制小车低速微调；只有视觉偏差稳定收敛后，调度节点才调用独立 LaserScan 工位检查服务；feedback 持续回报进度；任务结束后返回任务开始时的 AMCL 位姿并返回 result。
+核心闭环：命令行客户端提交至少三个工位的 Action goal；调度节点依次通过 Nav2 到达各工位预停靠位姿；视觉停靠节点识别前方竖直黄色视觉板并控制小车低速微调；只有视觉偏差稳定收敛后，调度节点才调用独立 LaserScan 工位检查服务；feedback 持续回报进度；任务结束后返回任务开始时的 AMCL 位姿并返回 result。
 
 ## 2. 本分支新增实现
 
@@ -23,11 +23,11 @@
 位置：`final_ws/src/inspection_robot/`
 
 - `scheduler.py`：唯一任务调度与 Action 服务端；通过 Nav2 ActionClient 导航；依次调用视觉停靠与工位检查；处理取消、并发拒绝和异常重试；记录状态转移。
-- `docking.py`：订阅 Waffle Pi RGB 相机 `/camera/image_raw`，通过 HSV 黄色分割、轮廓筛选和最小外接矩形提取标记中心、面积与角度；采用限速比例控制发布微调速度；检查前方 LaserScan 安全距离；在误差连续稳定后返回成功。
+- `docking.py`：订阅 Waffle Pi RGB 相机 `/camera/image_raw`，通过 HSV 黄色分割、轮廓筛选和最小外接矩形提取标记中心、面积与角度；记录相机帧和候选检测数量用于诊断，采用限速比例控制发布微调速度；检查前方 LaserScan 安全距离；在误差连续稳定后返回成功。
 - `station_task.py`：独立工位检查节点，订阅 `/scan`，通过 `/inspection/perform` 服务检查 LaserScan 新鲜度和有效采样数。
 - `cli.py`：统一命令行客户端，支持 `submit`、`status query/enable/disable)、`cancel`。
 - `launch/inspection.launch.py`：同时启动调度节点、视觉停靠节点和独立工位任务节点。
-- `final_ws/worlds/turtlebot3_docking.world`：复用原始 TurtleBot3 世界模型并增加三个无碰撞黄色地面标记，不修改原有墙体模型。
+- `final_ws/worlds/turtlebot3_docking.world`：复用原始 TurtleBot3 世界模型并增加三个无碰撞竖直黄色视觉板，不修改原有墙体模型。
 
 ### 2.3 调度策略
 
@@ -67,7 +67,7 @@
 7. 执行重复停靠与人为挪偏恢复测试。
 8. 通过另一终端运行 `inspection_cli cancel` 验证取消路径。
 
-世界文件中的黄色标记坐标是 Gazebo world 坐标，Action goal 使用 map 坐标。若两坐标系存在偏移或旋转，必须先校准变换；README 中的示例位置不能替代实际地图验证。
+世界文件中的黄色视觉板坐标是 Gazebo world 坐标，Action goal 使用 map 坐标。若两坐标系存在偏移或旋转，必须先校准变换；README 中的示例位置不能替代实际地图验证。
 
 ## 5. 自动化验证
 
@@ -82,7 +82,7 @@
 
 本项目选择工位精对准，不实施强化学习 LaserScan 避障。选做验收材料应包括：
 
-1. Gazebo 中黄色地面标记的场景截图；
+1. Gazebo 中三个黄色视觉板的场景截图；
 2. 微调前后相机画面对比或连续视频；
 3. `[DOCK_ERROR]` 偏差数值随时间收敛的日志；
 4. 同一工位至少三次停靠后的 AMCL 位姿对比；
