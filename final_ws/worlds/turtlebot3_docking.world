@@ -6,13 +6,14 @@
     <!-- Reuse the stock TurtleBot3 world model unchanged; only add floor markers. -->
     <include><uri>model://turtlebot3_world</uri></include>
 
-    <!-- Marker centers are expressed in Gazebo world coordinates. Align these
-         with the map-frame station definitions after checking map/world origin. -->
+    <!-- Vertical, visual-only panels sit 0.65 m ahead of each station pose.
+         The robot approaches facing +Y, so its front camera sees the panel
+         without requiring a floor-facing camera. Panels have no collision. -->
     <model name="yellow_docking_marker_A">
-      <pose>-1.50 -0.50 0.002 0 0 0</pose><static>true</static>
+      <pose>-1.50 -0.85 0.14 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
-          <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
+          <geometry><box><size>0.42 0.02 0.28</size></box></geometry>
           <material>
             <ambient>1.0 0.82 0.0 1</ambient>
             <diffuse>1.0 0.82 0.0 1</diffuse>
@@ -22,7 +23,7 @@
       </link>
     </model>
     <model name="yellow_docking_marker_B">
-      <pose>-1.50 0.50 0.002 0 0 0</pose><static>true</static>
+      <pose>-1.50 0.15 0.14 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
           <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
@@ -35,7 +36,7 @@
       </link>
     </model>
     <model name="yellow_docking_marker_C">
-      <pose>-1.50 1.50 0.002 0 0 0</pose><static>true</static>
+      <pose>-1.50 1.15 0.14 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
           <geometry><box><size>0.42 0.28 0.004</size></box></geometry>
