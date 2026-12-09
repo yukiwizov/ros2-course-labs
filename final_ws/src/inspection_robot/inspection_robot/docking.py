@@ -72,9 +72,28 @@ class VisualDockingNode(Node):
         self.create_service(
             DockStation, str(self.get_parameter('dock_service').value),
             self._dock_callback, callback_group=self._service_group)
+        self._camera_watchdog_timer = self.create_timer(5.0, self._camera_watchdog)
         self.get_logger().info(
             f'Visual docking ready; image_topic={self.get_parameter("image_topic").value} '
             'waiting for camera frames and yellow markers.')
+
+    def _camera_watchdog(self):
+        with self._lock:
+            count = self._image_count
+            last = self._latest_image_time
+            mask_pixels = self._last_mask_pixels
+        publishers = self.get_publishers_info_by_topic(
+            str(self.get_parameter('image_topic').value))
+        age = 'never' if last is None else f'{time.monotonic() - last:.2f}s'
+        if count == 0:
+            self.get_logger().warning(
+                f'[CAMERA_WAIT] frames=0 publishers={len(publishers)} '
+                f'topic={self.get_parameter("image_topic").value}; '
+                'verify Gazebo image plugin and ROS topic/QoS.')
+        else:
+            self.get_logger().info(
+                f'[CAMERA_HEALTH] frames={count} last_frame_age={age} '
+                f'yellow_mask_pixels={mask_pixels} publishers={len(publishers)}')
 
     def _image_callback(self, message):
         try:
@@ -144,6 +163,13 @@ class VisualDockingNode(Node):
                 self._last_mask_pixels = int(cv2.countNonZero(mask))
                 image_count = self._image_count
                 mask_pixels = self._last_mask_pixels
+            if image_count == 1:
+                try:
+                    directory = Path(str(self.get_parameter('debug_image_dir').value))
+                    directory.mkdir(parents=True, exist_ok=True)
+                    cv2.imwrite(str(directory / 'camera_first_frame.png'), frame)
+                except Exception as exc:
+                    self.get_logger().warning(f'Could not save first camera frame: {exc}')
             if image_count == 1 or image_count % 100 == 0:
                 self.get_logger().info(
                     f'[CAMERA] frames={image_count} resolution={frame.shape[1]}x{frame.shape[0]} '
