@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Low-speed visual servoing for yellow station markers.
 
-The controller uses the yellow marker centroid, apparent area and rectangle
-orientation. It deliberately runs only after Nav2 has completed its goal.
+The controller uses the yellow marker centroid and apparent area from the RGB
+camera, plus map-frame heading error from AMCL. It runs only after Nav2 completes
+the pre-docking goal.
 """
 import math
 import threading
