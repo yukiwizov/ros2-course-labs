@@ -29,7 +29,12 @@ jobs:
       - name: Install build dependencies
         run: |
           export DEBIAN_FRONTEND=noninteractive
-          apt-get update -qq
+          for attempt in 1 2 3 4; do
+            rm -rf /var/lib/apt/lists/*
+            if apt-get update -qq -o Acquire::Retries=3; then break; fi
+            if [[ "$attempt" -eq 4 ]]; then exit 1; fi
+            sleep 10
+          done
           apt-get install -y --no-install-recommends python3-colcon-common-extensions ros-humble-nav2-msgs \
             ros-humble-geometry-msgs ros-humble-sensor-msgs ros-humble-std-srvs \
             ros-humble-action-msgs ros-humble-launch-ros ros-humble-cv-bridge ros-humble-rclpy \
