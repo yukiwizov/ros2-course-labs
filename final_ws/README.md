@@ -11,7 +11,8 @@ This workspace contains the final-project implementation, separate from the earl
   `/navigate_to_pose`, calls visual docking, then calls the station inspection
   service, publishes feedback, returns to the initial AMCL pose, and records state.
 - `inspection_robot/docking.py`: detects vertical yellow visual panels from the Waffle Pi
-  RGB camera with an HSV mask and uses bounded proportional visual servoing.
+  RGB camera with an HSV mask, and combines image-based lateral/distance correction
+  with AMCL map-frame heading feedback.
 - `inspection_robot/station_task.py`: independent service that checks the
   freshness and validity of incoming LaserScan data.
 - `inspection_robot/cli.py`: one CLI with `submit`, `status`, and `cancel`.
@@ -65,12 +66,13 @@ Response:
 
 Request:
 - `station_name`: name of the station whose yellow marker is being approached.
+- `target_yaw`: target map-frame heading copied from the station's NavigateToPose goal.
 
 Response:
 - `success`: true only after stable visual convergence.
 - `lateral_error`: normalized horizontal marker-centroid error.
 - `area_error`: target marker-area fraction minus measured fraction.
-- `angle_error_deg`: marker rectangle angle relative to the image horizontal.
+- `angle_error_deg`: signed map-frame heading error (target yaw minus current AMCL yaw).
 - `iterations`: number of visual correction frames.
 - `message`: convergence, timeout, cancellation, or safety-stop explanation.
 
