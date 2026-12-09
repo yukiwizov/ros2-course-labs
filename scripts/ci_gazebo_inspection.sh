@@ -33,6 +33,9 @@ SPAWN_PID=""
 NAV2_PID=""
 SCHEDULER_PID=""
 cleanup() {
+  if [[ -d /tmp/inspection_debug ]]; then
+    cp /tmp/inspection_debug/*.png "$OUT/" 2>/dev/null || true
+  fi
   for pid in "$SCHEDULER_PID" "$NAV2_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
     if [[ -n "$pid" ]]; then
       kill -INT -- "-$pid" 2>/dev/null || true
