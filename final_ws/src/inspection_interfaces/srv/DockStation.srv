@@ -1,6 +1,7 @@
 # DockStation.srv
-# Request: align the robot with the named yellow floor marker.
+# Request: align the robot with the named yellow visual marker and map-frame heading.
 string station_name
+float32 target_yaw
 ---
 bool success
 float32 lateral_error
