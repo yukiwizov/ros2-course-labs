@@ -6,6 +6,7 @@ orientation. It deliberately runs only after Nav2 has completed its goal.
 """
 import math
 import threading
+from pathlib import Path
 import time
 
 import cv2
@@ -38,16 +39,18 @@ class VisualDockingNode(Node):
         self.declare_parameter('stable_frames', 8)
         self.declare_parameter('max_duration', 25.0)
         self.declare_parameter('camera_timeout', 1.0)
-        self.declare_parameter('kp_lateral', 0.65)
-        self.declare_parameter('kp_angle', 0.9)
+        self.declare_parameter('kp_lateral', 0.35)
+        self.declare_parameter('kp_angle', 0.40)
         self.declare_parameter('kp_area', 0.32)
         self.declare_parameter('max_linear_speed', 0.055)
         self.declare_parameter('max_angular_speed', 0.30)
         self.declare_parameter('minimum_obstacle_distance', 0.20)
+        self.declare_parameter('debug_image_dir', '/tmp/inspection_debug')
 
         self.bridge = CvBridge()
         self._lock = threading.RLock()
         self._latest_detection = None
+        self._latest_frame = None
         self._latest_image_time = None
         self._image_count = 0
         self._last_mask_pixels = 0
@@ -93,17 +96,18 @@ class VisualDockingNode(Node):
             candidates = []
             for contour in contours:
                 area = cv2.contourArea(contour)
-                if area < 120.0:
+                if area < 60.0:
                     continue
                 rect = cv2.minAreaRect(contour)
                 width, height = rect[1]
-                if min(width, height) < 4.0:
+                if min(width, height) < 3.0:
                     continue
                 ratio = max(width, height) / max(1.0, min(width, height))
-                if ratio < 1.15 or ratio > 4.5:
+                if ratio < 1.05 or ratio > 8.0:
                     continue
                 candidates.append((area, rect, contour))
             detection = None
+            selected_ratio = 0.0
             if candidates:
                 image_area = float(frame.shape[0] * frame.shape[1])
                 target_area = float(self.get_parameter('target_area_fraction').value)
@@ -113,15 +117,13 @@ class VisualDockingNode(Node):
                 marker_area, rect, marker_contour = min(
                     candidates,
                     key=lambda item: abs(item[0] / image_area - target_area))
-                (cx, cy), (rw, rh), _rect_angle = rect
-                # PCA gives the major-axis angle independent of OpenCV's
-                # version-specific minAreaRect width/height angle convention.
-                contour_points = marker_contour.reshape(-1, 2).astype(np.float32)
-                covariance = np.cov(contour_points.T)
-                eigenvalues, eigenvectors = np.linalg.eigh(covariance)
-                major_axis = eigenvectors[:, int(np.argmax(eigenvalues))]
-                angle = math.degrees(math.atan2(
-                    float(major_axis[1]), float(major_axis[0])))
+                (cx, cy), (rw, rh), rect_angle = rect
+                # Convert minAreaRect's angle to the long-axis angle even when
+                # OpenCV swaps the width and height dimensions.
+                angle = float(rect_angle)
+                if rw < rh:
+                    angle += 90.0
+                selected_ratio = max(rw, rh) / max(1.0, min(rw, rh))
                 while angle > 90.0:
                     angle -= 180.0
                 while angle < -90.0:
@@ -134,6 +136,7 @@ class VisualDockingNode(Node):
                 }
             with self._lock:
                 self._latest_detection = detection
+                self._latest_frame = frame.copy()
                 self._latest_image_time = time.monotonic()
                 self._image_count += 1
                 self._last_mask_pixels = int(cv2.countNonZero(mask))
@@ -143,9 +146,25 @@ class VisualDockingNode(Node):
                 self.get_logger().info(
                     f'[CAMERA] frames={image_count} resolution={frame.shape[1]}x{frame.shape[0]} '
                     f'yellow_mask_pixels={mask_pixels} candidates={len(candidates)} '
-                    f'detected={detection is not None}')
+                    f'detected={detection is not None}'
+                    + (f' selected_ratio={selected_ratio:.2f}' if detection is not None else ''))
         except Exception as exc:
             self.get_logger().warning(f'Camera frame conversion failed: {exc}')
+
+    def _save_debug_frame(self, station, suffix):
+        with self._lock:
+            frame = None if self._latest_frame is None else self._latest_frame.copy()
+        if frame is None:
+            return
+        try:
+            directory = Path(str(self.get_parameter('debug_image_dir').value))
+            directory.mkdir(parents=True, exist_ok=True)
+            safe_station = ''.join(
+                char if char.isalnum() or char in ('-', '_') else '_'
+                for char in station)
+            cv2.imwrite(str(directory / f'{safe_station}_{suffix}.png'), frame)
+        except Exception as exc:
+            self.get_logger().warning(f'Could not save docking debug frame: {exc}')
 
     def _scan_callback(self, message):
         front = []
@@ -190,6 +209,7 @@ class VisualDockingNode(Node):
         iterations = 0
         last_errors = (float('inf'), float('inf'), float('inf'))
         self.get_logger().info(f'[DOCK] start station={station}')
+        self._save_debug_frame(station, 'start')
         try:
             while time.monotonic() - started < timeout:
                 if self._cancel_requested.is_set():
@@ -254,9 +274,11 @@ class VisualDockingNode(Node):
                         f'{stable_required} frames.')
                     self.get_logger().info(
                         f'[DOCK] success station={station} iterations={iterations}')
+                    self._save_debug_frame(station, 'success')
                     return response
                 time.sleep(0.10)
 
+            self._save_debug_frame(station, 'timeout')
             response.message = (
                 f'Docking timed out at {station}; last errors: '
                 f'lateral={last_errors[0]:.4f}, area={last_errors[1]:.4f}, '
