@@ -112,7 +112,8 @@ string message
 - `success`：只有误差连续若干帧进入阈值时才为 true。
 - `lateral_error`：图像中黄色标记中心相对画面中心的归一化横向偏差。
 - `area_error`：目标面积占比减去当前检测面积占比，用于估计前后距离误差。
-- `angle_error_deg`：黄色矩形标记相对图像水平线的角度偏差。
+- `target_yaw`：该工位预停靠位姿的 map-frame 目标朝向。
+- `angle_error_deg`：目标朝向减去当前 AMCL 朝向得到的有符号偏航误差（角度制）。
 - `iterations`：微调循环处理的有效图像帧数。
 - `message`：成功、超时、取消或安全停止的原因。
 
@@ -169,7 +170,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 ### 5.3 P 控制与停止条件
 
-控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近，横向偏差与矩形角度用于方向修正。默认参数包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。它们是初始调试值，不是已经完成标定的实验测量值。
+控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近，图像横向偏差用于左右修正，AMCL map-frame 朝向误差用于偏航修正。默认参数包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。它们是初始调试值，不是已经完成标定的实验测量值。
 
 当横向偏差、面积偏差和角度偏差同时进入阈值，并连续满足 `stable_frames` 帧时，停靠成功；节点发布零速度并返回误差、迭代次数。若相机图像过期、黄色标记丢失、前方 LaserScan 距离过近或达到超时，则发布零速度并返回失败。每帧误差以 `[DOCK_ERROR]` 日志记录，成功以 `[DOCK] success` 记录。
 
