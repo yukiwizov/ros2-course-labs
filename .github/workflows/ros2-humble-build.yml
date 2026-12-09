@@ -41,7 +41,15 @@ jobs:
             if [[ "$attempt" -eq 4 ]]; then exit 1; fi
             sleep 10
           done
-          apt-get install -y ros-humble-cv-bridge ros-humble-nav2-simple-commander python3-opencv python3-numpy python3-yaml
+          for attempt in 1 2 3; do
+            if apt-get install -y ros-humble-cv-bridge ros-humble-nav2-simple-commander python3-opencv python3-numpy python3-yaml; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then exit 1; fi
+            rm -rf /var/lib/apt/lists/*
+            apt-get update -o Acquire::Retries=3
+            sleep 10
+          done
           source /opt/ros/humble/setup.bash
           cd /tmp/ros2_course_ws
           if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then rosdep init; fi
