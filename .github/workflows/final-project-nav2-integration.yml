@@ -17,7 +17,7 @@ permissions:
   actions: read
 concurrency:
   group: final-project-nav2-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   gazebo-nav2-inspection:
     runs-on: ubuntu-22.04
