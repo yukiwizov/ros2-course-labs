@@ -2,6 +2,7 @@
 """Nav2-backed inspection task scheduler with cancellation and recovery."""
 
 import copy
+import math
 import threading
 import time
 
@@ -247,7 +248,7 @@ class InspectionScheduler(Node):
         wrapped = result_future.result()
         return wrapped is not None and wrapped.status == GoalStatus.STATUS_SUCCEEDED
 
-    def _dock(self, station_name, goal_handle):
+    def _dock(self, station_name, target_yaw, goal_handle):
         deadline = time.monotonic() + 10.0
         while not self.docking_client.wait_for_service(timeout_sec=0.25):
             if goal_handle.is_cancel_requested:
@@ -257,6 +258,7 @@ class InspectionScheduler(Node):
                 return False, 'Visual docking service is not ready.'
         request = DockStation.Request()
         request.station_name = station_name
+        request.target_yaw = float(target_yaw)
         future = self.docking_client.call_async(request)
         response = self._wait_future(future, 35.0, goal_handle)
         if response is None:
@@ -309,6 +311,13 @@ class InspectionScheduler(Node):
         feedback.detail = detail
         goal_handle.publish_feedback(feedback)
 
+    @staticmethod
+    def _yaw_from_quaternion(q):
+        return math.atan2(
+            2.0 * (q.w * q.z + q.x * q.y),
+            1.0 - 2.0 * (q.y * q.y + q.z * q.z),
+        )
+
     def _execute_callback(self, goal_handle):
         request = goal_handle.request
         names = list(request.station_names)
@@ -359,7 +368,8 @@ class InspectionScheduler(Node):
                 self._publish_feedback(
                     goal_handle, 'DOCKING', index, total, name,
                     f'Visual alignment with yellow station marker at {name}.')
-                docked, dock_message = self._dock(name, goal_handle)
+                target_yaw = self._yaw_from_quaternion(pose.pose.orientation)
+                docked, dock_message = self._dock(name, target_yaw, goal_handle)
                 if not docked:
                     self._transition('RECOVERING', f'Docking failed at {name}.')
                     attempts = int(self.get_parameter('recovery_attempts').value)
@@ -368,7 +378,7 @@ class InspectionScheduler(Node):
                             raise TaskCanceled()
                         self.get_logger().warning(
                             f'Retrying visual docking at {name}, attempt {attempt + 1}.')
-                        docked, dock_message = self._dock(name, goal_handle)
+                        docked, dock_message = self._dock(name, target_yaw, goal_handle)
                         if docked:
                             self._transition(
                                 'DOCKING', f'Visual docking recovered at {name}.')
