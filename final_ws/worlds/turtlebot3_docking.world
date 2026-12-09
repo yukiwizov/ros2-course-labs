@@ -10,10 +10,10 @@
          The robot approaches facing +Y, so its front camera sees the panel
          without requiring a floor-facing camera. Panels have no collision. -->
     <model name="yellow_docking_marker_A">
-      <pose>-1.50 -0.85 0.14 0 0 0</pose><static>true</static>
+      <pose>-1.50 -0.85 0.18 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
-          <geometry><box><size>0.42 0.02 0.28</size></box></geometry>
+          <geometry><box><size>0.42 0.02 0.36</size></box></geometry>
           <material>
             <ambient>1.0 1.0 0.0 1</ambient>
             <diffuse>1.0 1.0 0.0 1</diffuse>
@@ -23,27 +23,27 @@
       </link>
     </model>
     <model name="yellow_docking_marker_B">
-      <pose>-1.50 0.15 0.14 0 0 0</pose><static>true</static>
+      <pose>-1.50 0.15 0.18 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
-          <geometry><box><size>0.42 0.02 0.28</size></box></geometry>
+          <geometry><box><size>0.42 0.02 0.36</size></box></geometry>
           <material>
-            <ambient>1.0 0.82 0.0 1</ambient>
-            <diffuse>1.0 0.82 0.0 1</diffuse>
-            <emissive>0.12 0.08 0.0 1</emissive>
+            <ambient>1.0 1.0 0.0 1</ambient>
+            <diffuse>1.0 1.0 0.0 1</diffuse>
+            <emissive>0.35 0.30 0.0 1</emissive>
           </material>
         </visual>
       </link>
     </model>
     <model name="yellow_docking_marker_C">
-      <pose>-1.50 1.15 0.14 0 0 0</pose><static>true</static>
+      <pose>-1.50 1.15 0.18 0 0 0</pose><static>true</static>
       <link name="marker">
         <visual name="yellow_pad">
-          <geometry><box><size>0.42 0.02 0.28</size></box></geometry>
+          <geometry><box><size>0.42 0.02 0.36</size></box></geometry>
           <material>
-            <ambient>1.0 0.82 0.0 1</ambient>
-            <diffuse>1.0 0.82 0.0 1</diffuse>
-            <emissive>0.12 0.08 0.0 1</emissive>
+            <ambient>1.0 1.0 0.0 1</ambient>
+            <diffuse>1.0 1.0 0.0 1</diffuse>
+            <emissive>0.35 0.30 0.0 1</emissive>
           </material>
         </visual>
       </link>
