@@ -97,7 +97,7 @@ Request 的 `query`、`enable`、`disable` 分别用于查询状态、恢复接�
 完整定义：
 
 ```text
-# Request: align the robot with the named yellow floor marker.
+# Request: align the robot with the named yellow visual marker.
 string station_name
 ---
 bool success
@@ -150,17 +150,17 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 ### 5.1 场景与标记
 
-`final_ws/worlds/turtlebot3_docking.world` 通过 include 复用 TurtleBot3 原始世界模型，并额外添加三个无碰撞的黄色地面矩形标记。墙体和原场景模型不做修改。默认标记中心为 Gazebo world 坐标：
+`final_ws/worlds/turtlebot3_docking.world` 通过 include 复用 TurtleBot3 原始世界模型，并额外添加三个无碰撞的竖直黄色视觉板。墙体和原场景模型不做修改。当前仿真配置将视觉板中心放在 Gazebo world 坐标：
 
-- A：(-1.50, -0.50)
-- B：(-1.00, -0.50)
-- C：(-0.50, -0.50)
+- A：(-1.50, -0.85, 0.14)
+- B：(-1.50, 0.15, 0.14)
+- C：(-1.50, 1.15, 0.14)
 
-标记长宽为 横向宽 0.42 m × 前后深 0.28 m。上述坐标是初始示例，必须与课程地图的 map-to-world 变换核对；若地图坐标系和 Gazebo world 不重合，应先校准并同步调整标记位置和导航预停靠位姿。不得把示例坐标直接当作已验证可达点。
+视觉板尺寸为横向宽 0.42 m、厚 0.02 m、高 0.28 m；其位置按对应预停靠位姿前方约 0.65 m 布置，机器人朝向 +Y。采用竖直视觉板是为了让 Waffle Pi 前向相机能直接看到标记，避免依赖相机观察地面。以上是当前 CI 仿真配置，不代表已完成 map-to-world 实测校准；若课程地图坐标系与 Gazebo world 不重合，仍须先校准变换并同步调整位置。
 
 ### 5.2 视觉检测
 
-视觉节点订阅 `/camera/image_raw`，使用 OpenCV 将 BGR 图像转换到 HSV 空间，通过黄色阈值分割、形态学开闭运算和轮廓筛选提取黄色矩形标记。对最大有效候选轮廓计算：
+视觉节点订阅 `/camera/image_raw`，使用 OpenCV 将 BGR 图像转换到 HSV 空间，通过黄色阈值分割、形态学开闭运算和轮廓筛选提取黄色矩形标记。对面积占比最接近目标值的候选轮廓计算：
 - 归一化横向中心偏差；
 - 轮廓面积占整幅图像面积的比例；
 - 最小外接矩形相对图像水平线的角度。
