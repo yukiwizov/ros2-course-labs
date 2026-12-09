@@ -10,7 +10,7 @@ This workspace contains the final-project implementation, separate from the earl
 - `inspection_robot/scheduler.py`: serializes requests, drives Nav2 through
   `/navigate_to_pose`, calls visual docking, then calls the station inspection
   service, publishes feedback, returns to the initial AMCL pose, and records state.
-- `inspection_robot/docking.py`: detects yellow floor markers from the Waffle Pi
+- `inspection_robot/docking.py`: detects vertical yellow visual panels from the Waffle Pi
   RGB camera with an HSV mask and uses bounded proportional visual servoing.
 - `inspection_robot/station_task.py`: independent service that checks the
   freshness and validity of incoming LaserScan data.
