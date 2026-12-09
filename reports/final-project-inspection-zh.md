@@ -97,8 +97,9 @@ Request 的 `query`、`enable`、`disable` 分别用于查询状态、恢复接�
 完整定义：
 
 ```text
-# Request: align the robot with the named yellow visual marker.
+# Request: align with a yellow visual marker at the station's map-frame heading.
 string station_name
+float32 target_yaw
 ---
 bool success
 float32 lateral_error
@@ -161,7 +162,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 ### 5.2 视觉检测
 
-视觉节点订阅 `/camera/image_raw`，使用 OpenCV 将 BGR 图像转换到 HSV 空间，通过黄色阈值分割、形态学开闭运算和轮廓筛选提取黄色矩形标记。对面积占比最接近目标值的候选轮廓计算：
+视觉节点订阅 `/camera/image_raw`，使用 OpenCV 将 BGR 图像转换到 HSV 空间，通过黄色阈值分割、形态学开闭运算和轮廓筛选提取黄色视觉板。对面积占比最接近目标值的候选轮廓计算横向中心偏差和面积占比；偏航误差则由目标工位 yaw 与 AMCL map-frame yaw 的差计算。
 - 归一化横向中心偏差；
 - 轮廓面积占整幅图像面积的比例；
 - 最小外接矩形相对图像水平线的角度。
@@ -188,7 +189,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 5. 人为挪偏后重新对准的日志和截图；
 6. 检查服务调用发生在停靠成功之后的日志证据。
 
-以上均为待执行的验收步骤；本报告不预填实验成功数据。
+重复性与挪偏恢复测试仍须以当前朝向闭环修正后的最新运行结果为准；本报告不把未通过的旧测试写成通过。
 
 ## 六、工位检查内容
 
