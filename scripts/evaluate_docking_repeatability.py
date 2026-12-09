@@ -137,13 +137,14 @@ class RepeatabilityRunner(Node):
             float(yaw_from_quaternion(pose.orientation)),
         )
 
-    def dock(self, station):
+    def dock(self, station, target_yaw):
         deadline = time.monotonic() + 10.0
         while not self.dock_client.wait_for_service(timeout_sec=0.25):
             if time.monotonic() >= deadline:
                 raise RuntimeError('Visual docking service /inspection/dock unavailable.')
         request = DockStation.Request()
         request.station_name = station
+        request.target_yaw = float(target_yaw)
         response = self._wait_future(
             self.dock_client.call_async(request), 35.0,
             f'visual docking at {station}')
@@ -177,7 +178,7 @@ class RepeatabilityRunner(Node):
         for trial in range(1, args.trials + 1):
             self.navigate(args.x, args.y, args.yaw, f'{args.station}-trial-{trial}')
             self.capture_image(f'trial_{trial:02d}_before.png')
-            response = self.dock(args.station)
+            response = self.dock(args.station, args.yaw)
             self.capture_image(f'trial_{trial:02d}_after.png')
             x, y, yaw = self.capture_pose()
             row = {
@@ -205,7 +206,7 @@ class RepeatabilityRunner(Node):
         self.capture_image('perturbation_before.png')
         self.navigate(args.x, args.y, args.yaw, 'after-perturbation')
         self.capture_image('perturbation_at_predock.png')
-        response = self.dock(args.station)
+        response = self.dock(args.station, args.yaw)
         self.capture_image('perturbation_after.png')
         x, y, yaw = self.capture_pose()
         rows.append({
