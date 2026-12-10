@@ -175,6 +175,12 @@ class RepeatabilityRunner(Node):
     def run_trials(self, args):
         rows = []
         reference_poses = []
+        # Establish a deterministic approach pose before the first trial too.
+        # The scheduler may have returned near (but not exactly at) its initial
+        # AMCL pose after the preceding three-station task.
+        self.navigate(
+            args.staging_x, args.staging_y, args.staging_yaw,
+            'staging-before-trial-1')
         for trial in range(1, args.trials + 1):
             self.navigate(args.x, args.y, args.yaw, f'{args.station}-trial-{trial}')
             self.capture_image(f'trial_{trial:02d}_before.png')
