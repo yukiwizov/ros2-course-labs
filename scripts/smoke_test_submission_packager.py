@@ -29,6 +29,8 @@ def main():
         evidence.mkdir(parents=True)
         for index in range(4):
             (evidence / f"{index}.png").write_bytes(b"test fixture")
+        (evidence / "run.log").write_text("state=IDLE\\n", encoding="utf-8")
+        (evidence / "metrics.csv").write_text("trial,success\\n1,true\\n", encoding="utf-8")
         strict_archive = build_archive(
             "10-30", "TEST", "学生", Path(directory) / "strict",
             evidence_dir=Path(directory) / "evidence", strict=True)
@@ -36,6 +38,8 @@ def main():
             checklist = next(name for name in zf.namelist()
                              if name.endswith("/提交前检查.md"))
             assert "材料数量检查通过" in zf.read(checklist).decode("utf-8")
+            assert any(name.endswith("/evidence/05-run.log") for name in zf.namelist())
+            assert any(name.endswith("/evidence/06-metrics.csv") for name in zf.namelist())
 
         final_archive = build_archive(
             "final-project", "23333", "ykkkk", Path(directory) / "final")
