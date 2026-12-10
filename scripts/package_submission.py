@@ -162,7 +162,12 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
                 shutil.copy2(item, target / f"{index:02d}-{item.name}")
 
         submission_gate_passed = (
-            "当前验收门槛：核心必做通过；选做精对准通过" in report_text
+            lab_key != "final-project"
+            or "当前验收门槛：核心必做通过；选做精对准通过" in report_text
+        )
+        gate_status = (
+            "不适用" if lab_key != "final-project"
+            else ("通过" if submission_gate_passed else "未通过")
         )
         complete = (len(evidence_images) >= lab["screenshots"]
                 and (not lab["map_required"] or bool(map_files))
@@ -178,7 +183,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             f"- 源码包：{len(lab['packages'])} 个", "- 报告：实验报告.md",
             f"- 截图：{len(evidence_images)} / 建议至少 {lab['screenshots']} 张",
             f"- 证据文件：{len(evidence_files)} 个（包含日志、CSV、参数和截图）",
-            f"- 核心/选做验收门槛：{'通过' if submission_gate_passed else '未通过'}",
+            f"- 核心/选做验收门槛：{gate_status}",
             f"- 地图附件：{'已包含并通过结构预检' if map_files else ('缺失' if lab['map_required'] else '本实验不要求')}",
             *(['- 课程地图源文件：已包含（按启动说明解码后使用）']
               if lab_key == "final-project" else []),
