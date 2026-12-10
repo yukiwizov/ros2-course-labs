@@ -72,8 +72,13 @@ echo '[1/5] Launching Nav2 headlessly with the previously generated course map'
 # reduces memory pressure alongside Gazebo's software-rendered camera.
 NAV2_PARAMS="$(ros2 pkg prefix turtlebot3_navigation2)/share/turtlebot3_navigation2/param/humble/waffle_pi.yaml"
 test -f "$NAV2_PARAMS"
+NAV2_DOCKING_PARAMS="$OUT/nav2_docking_params.yaml"
+/usr/bin/python3 scripts/prepare_nav2_docking_params.py \
+  --input "$NAV2_PARAMS" --output "$NAV2_DOCKING_PARAMS" \
+  --xy-goal-tolerance 0.05 --yaw-goal-tolerance 0.05 \
+  >"$OUT/nav2_docking_params.log"
 setsid ros2 launch nav2_bringup bringup_launch.py \
-  map:="$MAP_FILE" params_file:="$NAV2_PARAMS" use_sim_time:=true \
+  map:="$MAP_FILE" params_file:="$NAV2_DOCKING_PARAMS" use_sim_time:=true \
   >"$OUT/nav2_launch.log" 2>&1 &
 NAV2_PID=$!
 sleep 15
