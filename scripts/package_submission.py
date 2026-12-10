@@ -161,19 +161,24 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             for index, item in enumerate(evidence_files, 1):
                 shutil.copy2(item, target / f"{index:02d}-{item.name}")
 
+        submission_gate_passed = (
+            "当前验收门槛：核心必做通过；选做精对准通过" in report_text
+        )
         complete = (len(evidence_images) >= lab["screenshots"]
                 and (not lab["map_required"] or bool(map_files))
                 and source_complete
                 and (lab_key != "11-13" or bag_root is not None)
-                and not unresolved)
+                and not unresolved
+                and submission_gate_passed)
         status = ("材料数量检查通过；仍需人工核对报告和真实结果" if complete
-                  else "草稿：缺少真实截图或地图附件，不能直接作为最终作业提交")
+                  else "草稿：验收门槛未满足或证据不足，不能直接作为最终作业提交")
         lines = [
             f"# {lab['label']} — 提交包检查", "",
             f"- 学号：{student_id}", f"- 姓名：{name}", f"- 状态：{status}",
             f"- 源码包：{len(lab['packages'])} 个", "- 报告：实验报告.md",
             f"- 截图：{len(evidence_images)} / 建议至少 {lab['screenshots']} 张",
             f"- 证据文件：{len(evidence_files)} 个（包含日志、CSV、参数和截图）",
+            f"- 核心/选做验收门槛：{'通过' if submission_gate_passed else '未通过'}",
             f"- 地图附件：{'已包含并通过结构预检' if map_files else ('缺失' if lab['map_required'] else '本实验不要求')}",
             *(['- 课程地图源文件：已包含（按启动说明解码后使用）']
               if lab_key == "final-project" else []),
