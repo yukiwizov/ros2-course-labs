@@ -71,7 +71,19 @@ jobs:
             --build-base /tmp/final-project-build --install-base /tmp/final-project-install
       - name: Run three-station Nav2 inspection, return and external cancellation
         run: bash scripts/ci_gazebo_inspection.sh
-      - name: Upload runtime logs, state sequence, screenshots and map
+      - name: Build submission archive draft with runtime evidence
+        if: always()
+        run: |
+          mkdir -p /tmp/submission_evidence/final-project /tmp/final-project-submission
+          find /tmp/inspection_evidence -maxdepth 1 -type f \\
+            \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \\) \\
+            -exec cp -f {} /tmp/submission_evidence/final-project/ \\;
+          python3 scripts/package_submission.py --student-id 23333 --name ykkkk \\
+            --lab final-project --output-dir /tmp/final-project-submission \\
+            --evidence-dir /tmp/submission_evidence
+          cp -f /tmp/final-project-submission/23333ykkkk-final-project.zip \\
+            /tmp/inspection_evidence/
+      - name: Upload runtime logs, state sequence, screenshots, map and submission archive
         if: always()
         uses: actions/upload-artifact@v4
         with:
