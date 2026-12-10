@@ -44,8 +44,8 @@ class VisualDockingNode(Node):
         self.declare_parameter('stable_frames', 8)
         self.declare_parameter('max_duration', 35.0)
         self.declare_parameter('camera_timeout', 1.0)
-        self.declare_parameter('kp_lateral', 0.60)
-        self.declare_parameter('kp_angle', 0.12)
+        self.declare_parameter('kp_lateral', 0.30)
+        self.declare_parameter('kp_angle', 0.30)
         self.declare_parameter('kp_area', 0.32)
         self.declare_parameter('max_linear_speed', 0.055)
         self.declare_parameter('max_angular_speed', 0.30)
@@ -344,24 +344,22 @@ class VisualDockingNode(Node):
                 else:
                     stable_count = 0
                     linear = self._clamp(kp_area * area_error, max_v)
-                    # Use odometry-backed heading feedback, but apply one
-                    # correction axis at a time. This prevents the lateral
-                    # and heading terms from canceling when their signs differ.
+                    # Heading is the primary constraint: first converge to
+                    # the station's map-frame yaw, then center the visual marker.
+                    # Lateral corrections can perturb yaw, so return to heading
+                    # control if that error grows beyond a wider hysteresis band.
                     if control_axis is None:
                         control_axis = (
-                            'lateral' if abs(lateral) > lateral_tol else 'heading')
-                    # Hysteresis avoids rapidly switching axes around the
-                    # lateral threshold while a large heading correction is
-                    # still in progress.
-                    if control_axis == 'lateral':
-                        if abs(lateral) <= lateral_tol * 1.05:
-                            control_axis = 'heading'
-                    elif abs(lateral) > lateral_tol * 1.50:
-                        control_axis = 'lateral'
-                    if control_axis == 'lateral':
-                        angular = -kp_x * lateral
-                    else:
+                            'heading' if abs(angle_deg) > angle_tol else 'lateral')
+                    if control_axis == 'heading':
+                        if abs(angle_deg) <= angle_tol * 0.75:
+                            control_axis = 'lateral'
+                    elif abs(angle_deg) > angle_tol * 1.50:
+                        control_axis = 'heading'
+                    if control_axis == 'heading':
                         angular = kp_a * heading_error
+                    else:
+                        angular = -kp_x * lateral
                     angular = self._clamp(angular, max_w)
                     command = Twist()
                     command.linear.x = linear
