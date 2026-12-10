@@ -260,7 +260,7 @@ class InspectionScheduler(Node):
         request.station_name = station_name
         request.target_yaw = float(target_yaw)
         future = self.docking_client.call_async(request)
-        response = self._wait_future(future, 35.0, goal_handle)
+        response = self._wait_future(future, 45.0, goal_handle)
         if response is None:
             self.docking_cancel_pub.publish(String(data='cancel'))
             if goal_handle.is_cancel_requested:
