@@ -23,7 +23,7 @@
 位置：`final_ws/src/inspection_robot/`
 
 - `scheduler.py`：唯一任务调度与 Action 服务端；通过 Nav2 ActionClient 导航；依次调用视觉停靠与工位检查；处理取消、并发拒绝和异常重试；记录状态转移。
-- `docking.py`：订阅 Waffle Pi RGB 相机 `/camera/image_raw`，通过 HSV 黄色分割和轮廓筛选提取标记中心与面积；记录相机帧和候选检测数量用于诊断，采用限速比例控制发布微调速度；横向与距离误差来自相机图像，目标偏航角来自工位 Nav2 goal，当前偏航角来自 AMCL；检查前方 LaserScan 安全距离；在误差连续稳定后返回成功。
+- `docking.py`：订阅 Waffle Pi RGB 相机 `/camera/image_raw`，通过 HSV 黄色分割和轮廓筛选提取 L 形地面标记的可见黄色区域中心与面积；记录相机帧和候选检测数量用于诊断，采用横向/航向耦合的限速比例控制发布微调速度；目标偏航角以 AMCL map-frame 朝向为锚点，并使用 `/odom` 相对偏航增量连续反馈；检查前方 LaserScan 安全距离；在误差连续稳定后返回成功。
 - `station_task.py`：独立工位检查节点，订阅 `/scan`，通过 `/inspection/perform` 服务检查 LaserScan 新鲜度和有效采样数。
 - `cli.py`：统一命令行客户端，支持 `submit`、`status query/enable/disable)、`cancel`。
 - `launch/inspection.launch.py`：同时启动调度节点、视觉停靠节点和独立工位任务节点。
@@ -56,7 +56,7 @@
 
 ## 4. 构建与运行
 
-完整命令见 [final_ws/README.md](../final_ws/README.md)。核心顺序：
+完整命令见 [final_ws/README.md](../final_ws/README.md)。Nav2 使用 `scripts/prepare_nav2_docking_params.py` 从 TurtleBot3 默认 YAML 生成预停靠专用参数，将 `general_goal_checker` 容差设为 0.05 m / 0.05 rad。核心顺序：
 
 1. 使用项目 world 文件启动 Gazebo。
 2. 启动 Waffle Pi 的 robot_state_publisher 并生成机器人实体。
@@ -76,7 +76,7 @@
 - `scripts/ci_gazebo_inspection.sh`：集成运行入口，输出日志、地图、截图和指标到 `/tmp/inspection_evidence/`。
 - `scripts/smoke_test_inspection_cli.py`：验证工位参数格式、工位数量、坐标有限性和姿态四元数。
 
-**验证边界：** 源码、世界文件和自动化流程已加入 `final-project` 分支；构建、视觉收敛、Gazebo/Nav2 闭环和重复停靠测试仍须以 GitHub Actions 与真实课程环境的运行结果为准。在没有实际运行记录前，不将任何待验证项目标记为通过。CI 使用的地图 artifact 可能有保留期限；个人复现以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
+**当前验证结果：** CI run `48592420837` 已在 Gazebo/Nav2 中完成 A/B/C 三站视觉停靠与 LaserScan 检查（有效采样数 323/331/325），并通过返回起点、外部取消、并发拒绝和取消后恢复 IDLE 测试。B/C 首次停靠超时后经一次恢复重试成功。独立重复性试验第一次 B 站停靠仍失败，扰动恢复阶段未执行；已将下一轮 staging 调整为 A 站预停靠位姿，正在验证重复性路线。CI 使用的地图 artifact 可能有保留期限；个人复现以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
 
 ## 6. 15% 附加选做：工位精对准
 
@@ -89,7 +89,7 @@
 5. 人为挪偏后重新对准的过程与最终位姿；
 6. 证明 DockStation 成功后才调用工位检查服务的日志。
 
-重复性测试脚本为 `scripts/evaluate_docking_repeatability.py`，会输出三次停靠的 AMCL 位姿 CSV、偏差指标、扰动恢复结果和每次停靠前后的相机图像。默认阈值为最大位置离散 0.15 m、最大偏航差 10°。CI 集成脚本会运行该测试并将输出放入证据 artifact。上述材料必须实际采集；不得以代码存在或单次未验证的运行替代重复性验收。
+重复性测试脚本为 `scripts/evaluate_docking_repeatability.py`，设计为输出三次停靠的 AMCL 位姿 CSV、偏差指标、扰动恢复结果和每次停靠前后的相机图像。默认阈值为最大位置离散 0.15 m、最大偏航差 10°。CI 已独立执行该测试，但当前第一次 B 站停靠仍未成功，因此没有三次位姿对比，也未执行扰动恢复；下一轮使用 A 站预停靠位姿作为 staging，复用主巡检已通过的 A→B 接近路径。上述材料必须实际采集；不得以代码存在或单次未验证的运行替代重复性验收。
 
 ## 7. 提交包清单
 
@@ -102,5 +102,6 @@
 5. 三工位巡检的 Gazebo/RViz 截图、Action feedback/result、状态序列日志。
 6. 视觉对准误差曲线/日志、重复停靠位姿对比、挪偏恢复证据。
 7. 取消、并发拒绝、异常恢复和返回起点的验证日志。
+8. 启动 Nav2 精确预停靠配置的辅助脚本：`scripts/prepare_nav2_docking_params.py`。
 
 姓名：ykkkk；学号：23333。提交前请核对并按学校要求替换为真实信息。现场实验日期、真实坐标、截图和结果必须按实际运行记录填写。
