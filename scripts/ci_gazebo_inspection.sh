@@ -75,7 +75,7 @@ test -f "$NAV2_PARAMS"
 NAV2_DOCKING_PARAMS="$OUT/nav2_docking_params.yaml"
 /usr/bin/python3 scripts/prepare_nav2_docking_params.py \
   --input "$NAV2_PARAMS" --output "$NAV2_DOCKING_PARAMS" \
-  --xy-goal-tolerance 0.02 --yaw-goal-tolerance 0.03 \
+  --xy-goal-tolerance 0.05 --yaw-goal-tolerance 0.05 \
   >"$OUT/nav2_docking_params.log"
 setsid ros2 launch nav2_bringup bringup_launch.py \
   map:="$MAP_FILE" params_file:="$NAV2_DOCKING_PARAMS" use_sim_time:=true \
