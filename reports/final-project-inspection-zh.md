@@ -226,7 +226,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 | 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | **通过**（`5a21f9f6` 的精确 Nav2 目标容差运行中 A/B/C 均停靠成功；B、C 各经一次视觉停靠重试后成功） |
 | 检查顺序 | DockStation 成功后才调用 /inspection/perform | **通过**（A/B/C 均在 DockStation 成功后执行检查） |
 | 三工位巡检 | Nav2 到达三个预停靠位姿并完成视觉停靠 | **通过**（A/B/C 全部完成，Action result 为 `All checks passed`） |
-| 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（`e8f3de76` 的独立 B 工位试验第一次停靠超时，横向误差约 0.1922、航向误差约 11.01°；未完成三次重复） |
+| 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（`5a21f9f6` 的独立 B 工位试验第一次停靠超时，横向误差约 0.1547、航向误差约 8.86°；未完成三次重复） |
 | 挪偏恢复 | 人为挪偏后重新收敛到相同停靠位置 | **未完成**（重复性脚本在第一次停靠失败后退出，扰动恢复阶段未执行） |
 | LaserScan 检查 | 每个已对准工位返回检查结果 | **通过**（A: 323、B: 331、C: 325 个有效 LaserScan 采样） |
 | Feedback / Result | 客户端收到每站进度和最终汇总 | **通过**（客户端收到 A/B/C 状态反馈和 `All checks passed` 最终汇总） |
@@ -236,21 +236,22 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 ### 8.1 状态序列日志
 
-以下为 CI run `48589926390` 的实际状态转移摘录（省略 ROS 日志时间戳）：
+以下为 CI run `48592420837` 的实际状态转移摘录（省略 ROS 日志时间戳）：
 
 ```text
 IDLE -> DISABLED -> IDLE
-IDLE -> NAVIGATING (A) -> DOCKING -> RECOVERING
-RECOVERING -> DOCKING (A retry succeeded) -> INSPECTING
-INSPECTING -> NAVIGATING (B) -> DOCKING -> INSPECTING
+IDLE -> NAVIGATING (A) -> DOCKING -> INSPECTING
+INSPECTING -> NAVIGATING (B) -> DOCKING -> RECOVERING
+RECOVERING -> DOCKING (B retry succeeded) -> INSPECTING
 INSPECTING -> NAVIGATING (C) -> DOCKING -> RECOVERING
-RECOVERING -> RETURNING -> IDLE
+RECOVERING -> DOCKING (C retry succeeded) -> INSPECTING
+INSPECTING -> RETURNING -> IDLE
 IDLE -> NAVIGATING (CancelA) -> IDLE (external cancel)
 ```
 
 ### 8.2 运行截图与证据文件
 
-CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/48589926390>（页面的 Artifacts 区可下载 `final-project-inspection-gazebo-evidence`）。
+CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/48592420837>（页面的 Artifacts 区可下载 `final-project-inspection-gazebo-evidence`）。
 
 该证据包包含真实 Gazebo GUI 截图 `gazebo_scene.png`、Nav2 初始化规划图 `nav2_initialization_plan.png`、相机首帧 `camera_first_frame.png`，以及 A/B/C 的 `*_start.png`、`*_success.png` 或 `*_timeout.png`。其中 A、B 的成功画面可见地面黄色标记与竖直参照面；C 的超时画面记录了未收敛偏差。
 
