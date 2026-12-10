@@ -45,7 +45,7 @@ class VisualDockingNode(Node):
         self.declare_parameter('max_duration', 35.0)
         self.declare_parameter('camera_timeout', 1.0)
         self.declare_parameter('kp_lateral', 0.60)
-        self.declare_parameter('kp_angle', 0.08)
+        self.declare_parameter('kp_angle', 0.12)
         self.declare_parameter('kp_area', 0.32)
         self.declare_parameter('max_linear_speed', 0.055)
         self.declare_parameter('max_angular_speed', 0.30)
@@ -354,7 +354,7 @@ class VisualDockingNode(Node):
                     # lateral threshold while a large heading correction is
                     # still in progress.
                     if control_axis == 'lateral':
-                        if abs(lateral) <= lateral_tol * 0.70:
+                        if abs(lateral) <= lateral_tol * 1.05:
                             control_axis = 'heading'
                     elif abs(lateral) > lateral_tol * 1.50:
                         control_axis = 'lateral'
