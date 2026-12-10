@@ -29,8 +29,8 @@ def main():
         evidence.mkdir(parents=True)
         for index in range(4):
             (evidence / f"{index}.png").write_bytes(b"test fixture")
-        (evidence / "run.log").write_text("state=IDLE\\n", encoding="utf-8")
-        (evidence / "metrics.csv").write_text("trial,success\\n1,true\\n", encoding="utf-8")
+        (evidence / "run.log").write_text("state=IDLE\n", encoding="utf-8")
+        (evidence / "metrics.csv").write_text("trial,success\n1,true\n", encoding="utf-8")
         strict_archive = build_archive(
             "10-30", "TEST", "学生", Path(directory) / "strict",
             evidence_dir=Path(directory) / "evidence", strict=True)
