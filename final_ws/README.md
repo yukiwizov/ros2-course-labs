@@ -107,9 +107,16 @@ sudo apt install -y python3-colcon-common-extensions python3-opencv \
   ros-humble-navigation2 ros-humble-nav2-bringup ros-humble-nav2-msgs \
   ros-humble-turtlebot3-gazebo ros-humble-turtlebot3-navigation2 \
   ros-humble-sensor-msgs ros-humble-std-srvs ros-humble-cv-bridge
-mkdir -p ~/final_ws/src
-# Copy this repository's final_ws/src/* into ~/final_ws/src/
-# Also copy final_ws/maps/* and final_ws/worlds/* into ~/final_ws.
+REPO_ROOT="$PWD"
+if [[ -d "$REPO_ROOT/final_ws/src" ]]; then
+  SOURCE_ROOT="$REPO_ROOT/final_ws"  # cloned repository
+else
+  SOURCE_ROOT="$REPO_ROOT"           # extracted submission archive
+fi
+mkdir -p ~/final_ws/{src,maps,worlds}
+cp -a "$SOURCE_ROOT/src/." ~/final_ws/src/
+cp -a "$SOURCE_ROOT/maps/." ~/final_ws/maps/
+cp -a "$SOURCE_ROOT/worlds/." ~/final_ws/worlds/
 cd ~/final_ws
 base64 -d maps/course_map.pgm.gz.b64 | gzip -dc > maps/map.pgm
 rosdep install --from-paths src --ignore-src -r -y
