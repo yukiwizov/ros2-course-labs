@@ -27,7 +27,7 @@
 - `station_task.py`：独立工位检查节点，订阅 `/scan`，通过 `/inspection/perform` 服务检查 LaserScan 新鲜度和有效采样数。
 - `cli.py`：统一命令行客户端，支持 `submit`、`status query/enable/disable)、`cancel`。
 - `launch/inspection.launch.py`：同时启动调度节点、视觉停靠节点和独立工位任务节点。
-- `final_ws/worlds/turtlebot3_docking.world`：复用原始 TurtleBot3 世界模型并增加三个无碰撞竖直黄色视觉板，不修改原有墙体模型。
+- `final_ws/worlds/turtlebot3_docking.world`：复用原始 TurtleBot3 世界模型并增加三个无碰撞的黄色 L 形工位标记（竖直视觉面与地面方形标记相连），不修改原有墙体模型。
 
 ### 2.3 调度策略
 
