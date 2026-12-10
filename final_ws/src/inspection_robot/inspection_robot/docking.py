@@ -15,6 +15,7 @@ import numpy as np
 import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PoseWithCovarianceStamped, Twist
+from nav_msgs.msg import Odometry
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
@@ -43,8 +44,8 @@ class VisualDockingNode(Node):
         self.declare_parameter('stable_frames', 8)
         self.declare_parameter('max_duration', 25.0)
         self.declare_parameter('camera_timeout', 1.0)
-        self.declare_parameter('kp_lateral', 0.35)
-        self.declare_parameter('kp_angle', 0.40)
+        self.declare_parameter('kp_lateral', 0.60)
+        self.declare_parameter('kp_angle', 0.08)
         self.declare_parameter('kp_area', 0.32)
         self.declare_parameter('max_linear_speed', 0.055)
         self.declare_parameter('max_angular_speed', 0.30)
@@ -58,6 +59,8 @@ class VisualDockingNode(Node):
         self._latest_image_time = None
         self._latest_amcl_yaw = None
         self._latest_amcl_time = None
+        self._latest_odom_yaw = None
+        self._latest_odom_time = None
         self._image_count = 0
         self._last_mask_pixels = 0
         self._front_obstacle = float('inf')
@@ -78,6 +81,9 @@ class VisualDockingNode(Node):
         self.create_subscription(
             PoseWithCovarianceStamped, '/amcl_pose',
             self._amcl_callback, amcl_pose_qos, callback_group=self._sensor_group)
+        self.create_subscription(
+            Odometry, '/odom', self._odom_callback,
+            qos_profile_sensor_data, callback_group=self._sensor_group)
         self.create_subscription(
             LaserScan, str(self.get_parameter('scan_topic').value),
             self._scan_callback, qos_profile_sensor_data, callback_group=self._sensor_group)
@@ -101,6 +107,16 @@ class VisualDockingNode(Node):
         with self._lock:
             self._latest_amcl_yaw = yaw
             self._latest_amcl_time = time.monotonic()
+
+    def _odom_callback(self, message):
+        q = message.pose.pose.orientation
+        yaw = math.atan2(
+            2.0 * (q.w * q.z + q.x * q.y),
+            1.0 - 2.0 * (q.y * q.y + q.z * q.z),
+        )
+        with self._lock:
+            self._latest_odom_yaw = yaw
+            self._latest_odom_time = time.monotonic()
 
     def _camera_watchdog(self):
         with self._lock:
@@ -260,6 +276,9 @@ class VisualDockingNode(Node):
         min_obstacle = float(self.get_parameter('minimum_obstacle_distance').value)
 
         started = time.monotonic()
+        with self._lock:
+            map_yaw_anchor = self._latest_amcl_yaw
+            odom_yaw_anchor = self._latest_odom_yaw
         stable_count = 0
         iterations = 0
         last_errors = (float('inf'), float('inf'), float('inf'))
@@ -275,17 +294,24 @@ class VisualDockingNode(Node):
                     detection = self._latest_detection
                     image_time = self._latest_image_time
                     obstacle = self._front_obstacle
-                    current_yaw = self._latest_amcl_yaw
+                    odom_yaw = self._latest_odom_yaw
                 if image_time is None or time.monotonic() - image_time > camera_timeout:
                     self._publish_stop()
                     stable_count = 0
                     time.sleep(0.1)
                     continue
-                if current_yaw is None:
+                if map_yaw_anchor is None or odom_yaw_anchor is None or odom_yaw is None:
                     self._publish_stop()
                     stable_count = 0
                     time.sleep(0.1)
                     continue
+                # AMCL supplies the map-frame heading reference once at docking
+                # start; odometry supplies smooth relative yaw updates while the
+                # robot makes short visual-servo corrections.
+                current_yaw = map_yaw_anchor + math.atan2(
+                    math.sin(odom_yaw - odom_yaw_anchor),
+                    math.cos(odom_yaw - odom_yaw_anchor),
+                )
                 if obstacle < min_obstacle:
                     self._publish_stop()
                     response.message = (
@@ -317,21 +343,13 @@ class VisualDockingNode(Node):
                 else:
                     stable_count = 0
                     linear = self._clamp(kp_area * area_error, max_v)
-                    # Resolve lateral and map-heading errors sequentially.
-                    # Adding both terms directly can make them cancel exactly:
-                    # at B/C the measured -5 cm lateral error requested a
-                    # positive turn while the -2.5 degree yaw error requested
-                    # an equal negative turn, leaving the robot stationary.
-                    # Heading is already within tolerance in that case, so
-                    # center the visual marker first; correct yaw only after
-                    # the marker is laterally centered.
-                    if abs(lateral) > lateral_tol:
-                        angular = -kp_x * lateral
-                        control_axis = 'lateral'
-                    else:
-                        angular = kp_a * heading_error
-                        control_axis = 'heading'
-                    angular = self._clamp(angular, max_w)
+                    # Blend image-centering and map-heading corrections,
+                    # with lateral centering dominant. A fresh odometry yaw
+                    # delta avoids relying on sparse AMCL pose updates during
+                    # the short docking maneuver.
+                    angular = self._clamp(
+                        -kp_x * lateral + kp_a * heading_error, max_w)
+                    control_axis = 'blended'
                     command = Twist()
                     command.linear.x = linear
                     command.angular.z = angular
@@ -341,7 +359,8 @@ class VisualDockingNode(Node):
                     f'[DOCK_ERROR] station={station} iteration={iterations} '
                     f'lateral={lateral:.4f} area_error={area_error:.4f} '
                     f'heading_error_deg={angle_deg:.2f} control={control_axis if not aligned else "hold"} '
-                    f'cmd_w={command.angular.z if not aligned else 0.0:.4f} stable={stable_count}')
+                    f'cmd_w={command.angular.z if not aligned else 0.0:.4f} '
+                    f'odom_yaw={odom_yaw:.4f} stable={stable_count}')
                 if stable_count >= stable_required:
                     self._publish_stop()
                     response.success = True
