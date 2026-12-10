@@ -281,9 +281,12 @@ def main():
     parser.add_argument('--x', type=float, default=-1.5)
     parser.add_argument('--y', type=float, default=-1.5)
     parser.add_argument('--yaw', type=float, default=1.5707963)
-    parser.add_argument('--staging-x', type=float, default=-2.0)
-    parser.add_argument('--staging-y', type=float, default=-0.5)
-    parser.add_argument('--staging-yaw', type=float, default=0.0)
+    parser.add_argument('--staging-x', type=float, default=-1.5)
+    parser.add_argument('--staging-y', type=float, default=-1.5)
+    parser.add_argument('--staging-yaw', type=float, default=1.5707963)
+    parser.add_argument('--restore-x', type=float, default=-2.0)
+    parser.add_argument('--restore-y', type=float, default=-0.5)
+    parser.add_argument('--restore-yaw', type=float, default=0.0)
     parser.add_argument('--trials', type=int, default=3)
     parser.add_argument('--position-tolerance', type=float, default=0.15)
     parser.add_argument('--yaw-tolerance-deg', type=float, default=10.0)
@@ -301,7 +304,7 @@ def main():
         # scheduler's startup pose, even when a docking trial fails.
         try:
             node.navigate(
-                args.staging_x, args.staging_y, args.staging_yaw,
+                args.restore_x, args.restore_y, args.restore_yaw,
                 'restore-scheduler-start')
         except Exception as exc:
             node.get_logger().error(
