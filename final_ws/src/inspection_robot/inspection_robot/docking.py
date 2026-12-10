@@ -44,7 +44,7 @@ class VisualDockingNode(Node):
         self.declare_parameter('stable_frames', 8)
         self.declare_parameter('max_duration', 35.0)
         self.declare_parameter('camera_timeout', 1.0)
-        self.declare_parameter('kp_lateral', 0.60)
+        self.declare_parameter('kp_lateral', 1.05)
         self.declare_parameter('kp_angle', 0.60)
         self.declare_parameter('kp_area', 0.32)
         self.declare_parameter('max_linear_speed', 0.055)
