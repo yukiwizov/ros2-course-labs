@@ -226,29 +226,35 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 | 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | **未通过**（最新已完成的地面标记运行 `e8f3de76` 中 A、B 停靠成功，C 超时） |
 | 检查顺序 | DockStation 成功后才调用 /inspection/perform | **部分通过**（`e8f3de76` 中 A、B 在停靠成功后执行检查；C 停靠失败，检查被跳过） |
 | 三工位巡检 | Nav2 到达三个预停靠位姿并完成视觉停靠 | **未通过**（`e8f3de76` 中 A、B 检查通过，C 停靠超时；任务记录 1 项问题） |
-| 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（`56bb2e54` 的独立 B 工位试验第一次停靠超时，横向误差约 0.0562、航向误差约 3.19°；未完成三次重复） |
+| 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（`e8f3de76` 的独立 B 工位试验第一次停靠超时，横向误差约 0.1922、航向误差约 11.01°；未完成三次重复） |
 | 挪偏恢复 | 人为挪偏后重新收敛到相同停靠位置 | **未完成**（重复性脚本在第一次停靠失败后退出，扰动恢复阶段未执行） |
 | LaserScan 检查 | 每个已对准工位返回检查结果 | **部分通过**（A: 325、B: 330 个有效采样；C 未完成停靠，因此未执行检查） |
-| Feedback / Result | 客户端收到每站进度和最终汇总 | **通过**（客户端收到三站状态反馈和最终汇总，明确列出 A/C 失败） |
+| Feedback / Result | 客户端收到每站进度和最终汇总 | **通过**（客户端收到 A/B/C 状态反馈和最终汇总，明确列出 C 停靠失败） |
 | 返回起点 | 所有工位处理后回到开始时 AMCL 位姿 | **通过**（日志记录 `RETURNING -> IDLE`，调度器恢复接单） |
 | 并发请求与取消 | 第二个任务被拒绝；取消时底盘停止并回到 IDLE | **通过**（第二个任务被拒绝；外部取消停止 Nav2 goal；取消后 state=IDLE） |
-| 异常恢复 | 导航、相机或检查异常被记录，后续工位继续执行 | **部分通过**（A/C 停靠失败后记录并继续到后续工位；B 经恢复重试后完成；其他故障类型未全部注入验证） |
+| 异常恢复 | 导航、相机或检查异常被记录，后续工位继续执行 | **部分通过**（A 首次停靠失败后重试成功，B 直接成功，C 失败后记录并进入返程；其他故障类型未全部注入验证） |
 
 ### 8.1 状态序列日志
 
-[粘贴实际运行中的 `[STATE]` 日志，至少包含 IDLE、NAVIGATING、DOCKING、INSPECTING、RETURNING 和最终 IDLE；若发生异常，还应包含 RECOVERING。]
+以下为 CI run `48589926390` 的实际状态转移摘录（省略 ROS 日志时间戳）：
 
-### 8.2 运行截图
+```text
+IDLE -> DISABLED -> IDLE
+IDLE -> NAVIGATING (A) -> DOCKING -> RECOVERING
+RECOVERING -> DOCKING (A retry succeeded) -> INSPECTING
+INSPECTING -> NAVIGATING (B) -> DOCKING -> INSPECTING
+INSPECTING -> NAVIGATING (C) -> DOCKING -> RECOVERING
+RECOVERING -> RETURNING -> IDLE
+IDLE -> NAVIGATING (CancelA) -> IDLE (external cancel)
+```
 
-- 图 1：Gazebo 中原始场景与黄色标记（证明墙体/地图布局未改变）。
-- 图 2：机器人相机视角中偏离的黄色标记。
-- 图 3：微调过程中标记逐步靠近图像目标中心。
-- 图 4：对准后的标记与机器人相对位置。
-- 图 5：工位 A、B、C 的停靠与检查结果。
-- 图 6：CLI feedback、result 和状态序列日志。
-- 图 7：同一工位多次停靠位置对比。
-- 图 8：人为挪偏后重新对准的过程。
-- 图 9：取消任务后底盘停止且状态回到 IDLE。
+### 8.2 运行截图与证据文件
+
+CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/48589926390>（页面的 Artifacts 区可下载 `final-project-inspection-gazebo-evidence`）。
+
+该证据包包含真实 Gazebo GUI 截图 `gazebo_scene.png`、Nav2 初始化规划图 `nav2_initialization_plan.png`、相机首帧 `camera_first_frame.png`，以及 A/B/C 的 `*_start.png`、`*_success.png` 或 `*_timeout.png`。其中 A、B 的成功画面可见地面黄色标记与竖直参照面；C 的超时画面记录了未收敛偏差。
+
+取消与并发证据见 `cancel_request.log`、`inspection_cancel_client.log`、`concurrent_rejection.log`、`status_after_cancel.txt` 和 `inspection_metrics.txt`。重复停靠在第一次 B 站试验时失败，因此没有可用的三次位姿对比；扰动恢复阶段未执行，不能补造对应截图。
 
 ## 九、结论
 
