@@ -180,8 +180,18 @@ else
   echo "Repeatability/disturbance recovery failed (exit=$REPEATABILITY_EXIT)." \
     | tee "$OUT/repeatability_status.txt"
 fi
-grep -q 'RETURNING' "$OUT/inspection_scheduler.log"
-grep -q 'task finished' "$OUT/inspection_scheduler.log"
+# Record return-to-start independently of the three-station result. A task
+# may correctly return to its initial pose even when one or more stations fail.
+set +e
+grep -q '\[STATE\].*-> RETURNING' "$OUT/inspection_scheduler.log"
+RETURNING_SEEN=$?
+grep -q '\[STATE\] RETURNING -> IDLE' "$OUT/inspection_scheduler.log"
+RETURNED_IDLE=$?
+set -e
+RETURN_STATUS=FAILED
+if [[ "$RETURNING_SEEN" -eq 0 && "$RETURNED_IDLE" -eq 0 ]]; then
+  RETURN_STATUS=PASSED
+fi
 if [[ -f "$OUT/inspection_success.png" ]]; then
   timeout --kill-after=5s 10s import -window root "$OUT/inspection_success.png" || true
 fi
@@ -246,12 +256,11 @@ cp "$OUT/inspection_scheduler.log" "$OUT/docking_error_log.txt"
   if [[ "$INSPECTION_CHECKS" -eq 1 ]]; then
     echo 'three_station_nav2_inspection=PASSED'
     echo 'visual_docking_A_B_C=PASSED'
-    echo 'return_to_start=PASSED'
   else
     echo "three_station_nav2_inspection=FAILED (exit=$INSPECTION_STATUS)"
     echo 'visual_docking_A_B_C=FAILED_OR_INCOMPLETE'
-    echo 'return_to_start=CHECK_LOG'
   fi
+  echo "return_to_start=$RETURN_STATUS"
   echo "docking_repeatability=$REPEATABILITY_STATUS"
   echo 'external_action_cancel=PASSED'
   echo 'concurrent_goal_rejection=PASSED'
