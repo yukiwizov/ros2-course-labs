@@ -16,7 +16,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: final-project-nav2-${{ github.ref }}
+  group: final-project-nav2-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   gazebo-nav2-inspection:
