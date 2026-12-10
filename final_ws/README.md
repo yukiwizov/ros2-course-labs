@@ -185,7 +185,7 @@ REPO_ROOT="$PWD"  # Run from the repository root or extracted submission-package
 NAV2_PARAMS="$(ros2 pkg prefix turtlebot3_navigation2)/share/turtlebot3_navigation2/param/humble/waffle_pi.yaml"
 /usr/bin/python3 "$REPO_ROOT/scripts/prepare_nav2_docking_params.py" \
   --input "$NAV2_PARAMS" --output /tmp/waffle_pi_docking.yaml \
-  --xy-goal-tolerance 0.05 --yaw-goal-tolerance 0.05
+  --xy-goal-tolerance 0.02 --yaw-goal-tolerance 0.03
 ros2 launch turtlebot3_navigation2 navigation2.launch.py \
   use_sim_time:=true map:=$HOME/final_ws/maps/course_map.yaml \
   params_file:=/tmp/waffle_pi_docking.yaml
