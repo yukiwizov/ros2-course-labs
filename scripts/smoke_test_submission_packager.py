@@ -36,7 +36,19 @@ def main():
             checklist = next(name for name in zf.namelist()
                              if name.endswith("/提交前检查.md"))
             assert "材料数量检查通过" in zf.read(checklist).decode("utf-8")
-    print("Submission packager smoke test passed: clean source and report archive.")
+
+        final_archive = build_archive(
+            "final-project", "23333", "ykkkk", Path(directory) / "final")
+        with zipfile.ZipFile(final_archive) as zf:
+            names = zf.namelist()
+            assert any(name.endswith("/scripts/prepare_nav2_docking_params.py")
+                       for name in names)
+            assert any(name.endswith("/scripts/evaluate_docking_repeatability.py")
+                       for name in names)
+            assert any(name.endswith("/worlds/turtlebot3_docking.world")
+                       for name in names)
+            assert any(name.endswith("/启动说明.md") for name in names)
+    print("Submission packager smoke test passed: clean lab and final-project archives.")
 
 
 if __name__ == "__main__":
