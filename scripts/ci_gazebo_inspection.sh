@@ -242,13 +242,23 @@ timeout --kill-after=5s 10s import -window root "$OUT/inspection_cancelled.png"
 cp "$OUT/inspection_scheduler.log" "$OUT/state_transition_log.txt"
 cp "$OUT/inspection_scheduler.log" "$OUT/docking_error_log.txt"
 {
-  echo 'three_station_nav2_inspection=PASSED'
-  echo 'station_A=PASSED'
-  echo 'station_B=PASSED'
-  echo 'station_C=PASSED'
-  echo 'visual_docking_A_B_C=PASSED'
-  echo 'return_to_start=PASSED'
+  if [[ "$INSPECTION_CHECKS" -eq 1 ]]; then
+    echo 'three_station_nav2_inspection=PASSED'
+    echo 'visual_docking_A_B_C=PASSED'
+    echo 'return_to_start=PASSED'
+  else
+    echo "three_station_nav2_inspection=FAILED (exit=$INSPECTION_STATUS)"
+    echo 'visual_docking_A_B_C=FAILED_OR_INCOMPLETE'
+    echo 'return_to_start=CHECK_LOG'
+  fi
+  echo "docking_repeatability=$REPEATABILITY_STATUS"
   echo 'external_action_cancel=PASSED'
+  echo 'concurrent_goal_rejection=PASSED'
   echo 'scheduler_recovered_to_idle=PASSED'
 } >"$OUT/inspection_metrics.txt"
+cat "$OUT/inspection_metrics.txt"
+if [[ "$INSPECTION_CHECKS" -ne 1 || "$REPEATABILITY_STATUS" == FAILED ]]; then
+  echo 'Scheduler auxiliary tests completed; core inspection acceptance remains failed.' >&2
+  exit 1
+fi
 echo 'Final-project Nav2 inspection integration passed.'
