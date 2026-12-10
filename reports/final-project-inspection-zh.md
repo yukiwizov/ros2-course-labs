@@ -171,7 +171,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 ### 5.3 P 控制与停止条件
 
-控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近；停靠开始时以 AMCL 朝向建立 map-frame 基准，停靠期间通过 `/odom` 的相对偏航增量获得连续角度反馈。早期版本采用横向/航向分轴切换，但仿真日志显示 A/C 工位在两个模式间振荡。提交 `56bb2e54` 起改为耦合角速度指令 `kp_angle * heading_error - kp_lateral * lateral`，默认 `kp_angle=0.60`、`kp_lateral=0.60`，让两个误差共同参与控制。该改动仍需以对应 Gazebo/Nav2 集成运行结果验证，不能仅凭代码变更认定收敛。默认参数还包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。
+控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近；停靠开始时以 AMCL 朝向建立 map-frame 基准，停靠期间通过 `/odom` 的相对偏航增量获得连续角度反馈。早期版本采用横向/航向分轴切换，但仿真日志显示 A/C 工位在两个模式间振荡。提交 `56bb2e54` 起改为耦合角速度指令 `kp_angle * heading_error - kp_lateral * lateral`，默认 `kp_angle=0.60`、`kp_lateral=0.60`，让两个误差共同参与控制。CI 与本地运行说明另通过 `scripts/prepare_nav2_docking_params.py` 将 Nav2 `general_goal_checker` 的位置/朝向容差收紧为 0.05 m / 0.05 rad，避免默认 0.25 m / 0.25 rad 的导航到达判据把机器人停在视觉精对准无法靠旋转修正的位置。上述控制与导航容差改动仍需以对应 Gazebo/Nav2 集成运行结果验证，不能仅凭代码变更认定收敛。默认参数还包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。
 
 当横向偏差、面积偏差和角度偏差同时进入阈值，并连续满足 `stable_frames` 帧时，停靠成功；节点发布零速度并返回误差、迭代次数。若相机图像过期、黄色标记丢失、前方 LaserScan 距离过近或达到超时，则发布零速度并返回失败。每帧误差以 `[DOCK_ERROR]` 日志记录，成功以 `[DOCK] success` 记录。
 
