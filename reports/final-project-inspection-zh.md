@@ -171,7 +171,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 ### 5.3 P 控制与停止条件
 
-控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近，图像横向偏差用于左右修正，AMCL map-frame 朝向误差用于偏航修正。默认参数包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。它们是初始调试值，不是已经完成标定的实验测量值。
+控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近；横向偏差超出容差时优先进行视觉居中，横向误差进入容差后再修正 AMCL map-frame 朝向，避免两个角速度修正项方向相反时相互抵消。默认参数包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。它们是初始调试值，不是已经完成标定的实验测量值。
 
 当横向偏差、面积偏差和角度偏差同时进入阈值，并连续满足 `stable_frames` 帧时，停靠成功；节点发布零速度并返回误差、迭代次数。若相机图像过期、黄色标记丢失、前方 LaserScan 距离过近或达到超时，则发布零速度并返回失败。每帧误差以 `[DOCK_ERROR]` 日志记录，成功以 `[DOCK] success` 记录。
 
