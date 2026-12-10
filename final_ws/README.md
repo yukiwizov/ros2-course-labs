@@ -11,8 +11,8 @@ This workspace contains the final-project implementation, separate from the earl
   `/navigate_to_pose`, calls visual docking, then calls the station inspection
   service, publishes feedback, returns to the initial AMCL pose, and records state.
 - `inspection_robot/docking.py`: detects vertical yellow visual panels from the Waffle Pi
-  RGB camera with an HSV mask, and combines image-based lateral/distance correction
-  with AMCL map-frame heading feedback.
+  RGB camera with an HSV mask, image-based lateral/distance correction, an AMCL map-frame
+  heading anchor, and continuous relative yaw feedback from `/odom`.
 - `inspection_robot/station_task.py`: independent service that checks the
   freshness and validity of incoming LaserScan data.
 - `inspection_robot/cli.py`: one CLI with `submit`, `status`, and `cancel`.
