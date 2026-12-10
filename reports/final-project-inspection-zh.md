@@ -2,8 +2,8 @@
 
 ## 基本信息
 
-- 姓名：[填写实际姓名]
-- 学号：[填写实际学号]
+- 姓名：ykkkk（提交前核对）
+- 学号：23333（提交前核对）
 - 实验日期：[填写实际实验日期]
 - 环境：Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle Pi / Gazebo Classic / Nav2
 - 工作空间：`~/final_ws`
