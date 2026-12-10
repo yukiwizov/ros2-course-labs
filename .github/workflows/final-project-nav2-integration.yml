@@ -75,13 +75,13 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/submission_evidence/final-project /tmp/final-project-submission
-          find /tmp/inspection_evidence -maxdepth 1 -type f \\
-            \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \\) \\
-            -exec cp -f {} /tmp/submission_evidence/final-project/ \\;
-          python3 scripts/package_submission.py --student-id 23333 --name ykkkk \\
-            --lab final-project --output-dir /tmp/final-project-submission \\
+          find /tmp/inspection_evidence -maxdepth 1 -type f \
+            \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
+            -exec cp -f {} /tmp/submission_evidence/final-project/ \;
+          python3 scripts/package_submission.py --student-id 23333 --name ykkkk \
+            --lab final-project --output-dir /tmp/final-project-submission \
             --evidence-dir /tmp/submission_evidence
-          cp -f /tmp/final-project-submission/23333ykkkk-final-project.zip \\
+          cp -f /tmp/final-project-submission/23333ykkkk-final-project.zip \
             /tmp/inspection_evidence/
       - name: Upload runtime logs, state sequence, screenshots, map and submission archive
         if: always()
