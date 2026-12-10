@@ -172,7 +172,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 ### 5.3 P 控制与停止条件
 
-控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近；停靠开始时以 AMCL 朝向建立 map-frame 基准，停靠期间通过 `/odom` 的相对偏航增量获得连续角度反馈。早期版本采用横向/航向分轴切换，但仿真日志显示 A/C 工位在两个模式间振荡。提交 `56bb2e54` 起改为耦合角速度指令 `kp_angle * heading_error - kp_lateral * lateral`，默认 `kp_angle=0.60`、`kp_lateral=0.60`，让两个误差共同参与控制。CI 与本地运行说明另通过 `scripts/prepare_nav2_docking_params.py` 将 Nav2 `general_goal_checker` 的位置/朝向容差收紧为 0.05 m / 0.05 rad，避免默认 0.25 m / 0.25 rad 的导航到达判据把机器人停在视觉精对准无法靠旋转修正的位置。上述控制与导航容差改动仍需以对应 Gazebo/Nav2 集成运行结果验证，不能仅凭代码变更认定收敛。默认参数还包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。
+控制器根据三个误差计算低速线速度和角速度，并对速度设置上限。标记面积误差用于前后靠近；停靠开始时以 AMCL 朝向建立 map-frame 基准，停靠期间通过 `/odom` 的相对偏航增量获得连续角度反馈。早期版本采用横向/航向分轴切换，但仿真日志显示 A/C 工位在两个模式间振荡。提交 `56bb2e54` 起改为耦合角速度指令 `kp_angle * heading_error - kp_lateral * lateral`，默认 `kp_angle=0.60`、`kp_lateral=0.60`，让两个误差共同参与控制。CI 与本地运行说明另通过 `scripts/prepare_nav2_docking_params.py` 将 Nav2 `general_goal_checker` 的位置/朝向容差收紧为 0.02 m / 0.03 rad，避免默认 0.25 m / 0.25 rad 的导航到达判据把机器人停在视觉精对准无法靠旋转修正的位置。上述控制与导航容差改动仍需以对应 Gazebo/Nav2 集成运行结果验证，不能仅凭代码变更认定收敛。默认参数还包括 `target_area_fraction`、`area_tolerance`、`lateral_tolerance`、`angle_tolerance_deg`、`stable_frames`、`max_duration` 和速度上限。
 
 当横向偏差、面积偏差和角度偏差同时进入阈值，并连续满足 `stable_frames` 帧时，停靠成功；节点发布零速度并返回误差、迭代次数。若相机图像过期、黄色标记丢失、前方 LaserScan 距离过近或达到超时，则发布零速度并返回失败。每帧误差以 `[DOCK_ERROR]` 日志记录，成功以 `[DOCK] success` 记录。
 
@@ -262,6 +262,6 @@ CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/48592
 
 项目代码将任务调度、Nav2 导航、视觉精对准、LaserScan 工位检查和命令行客户端分离。视觉停靠模块以黄色标记的图像误差为反馈，使用低速比例控制完成微调；调度节点通过停靠服务的成功响应约束工位检查的执行时机。
 
-截至 CI run `48592420837`（提交 `5a21f9f6`），在 Nav2 预停靠目标容差收紧到 0.05 m / 0.05 rad 后，A/B/C 三站全部完成视觉停靠与 LaserScan 检查，采样数分别为 323、331、325，Action result 为 `All checks passed`。B、C 的第一次停靠超时后均经一次恢复重试成功。调度器成功返回起始位姿；外部取消、并发请求拒绝和取消后恢复 IDLE 也通过。独立重复性脚本仍在 B 站第一次停靠时失败（横向误差约 0.1547、航向误差约 8.86°），因此尚未完成三次重复和扰动恢复。该次 artifact 包含相机图像、Gazebo 场景截图、Nav2 规划图及完整日志。
+截至 CI run `48592420837`（提交 `5a21f9f6`），在 Nav2 预停靠目标容差收紧到 0.02 m / 0.03 rad 后，A/B/C 三站全部完成视觉停靠与 LaserScan 检查，采样数分别为 323、331、325，Action result 为 `All checks passed`。B、C 的第一次停靠超时后均经一次恢复重试成功。调度器成功返回起始位姿；外部取消、并发请求拒绝和取消后恢复 IDLE 也通过。独立重复性脚本仍在 B 站第一次停靠时失败（横向误差约 0.1547、航向误差约 8.86°），因此尚未完成三次重复和扰动恢复。该次 artifact 包含相机图像、Gazebo 场景截图、Nav2 规划图及完整日志。
 
-早期重复性测试曾被旧脚本跳过；现在独立脚本已实际运行，但 B 站第一次停靠失败，扰动恢复阶段未执行。耦合视觉控制改善了 A/B 工位的单次成功率，但 C 站与独立重复试验仍不稳定。提交 `5a21f9f6` 起，CI 和本地说明使用 `prepare_nav2_docking_params.py` 将 Nav2 预停靠目标容差收紧到 0.05 m / 0.05 rad，解决默认 0.25 m / 0.25 rad 到达容差过宽的问题；该改动的 Gazebo/Nav2 集成运行正在验证。当前可以确认 ROS 2 构建、地面黄色标记场景、A/B 单次检查、返程、并发拒绝和外部取消已有实际证据；三工位完整成功、重复性和扰动恢复仍未通过验收。
+早期重复性测试曾被旧脚本跳过；现在独立脚本已实际运行，但 B 站第一次停靠失败，扰动恢复阶段未执行。耦合视觉控制改善了 A/B 工位的单次成功率，但 C 站与独立重复试验仍不稳定。提交 `5a21f9f6` 起，CI 和本地说明使用 `prepare_nav2_docking_params.py` 将 Nav2 预停靠目标容差收紧到 0.02 m / 0.03 rad，解决默认 0.25 m / 0.25 rad 到达容差过宽的问题；该改动的 Gazebo/Nav2 集成运行正在验证。当前可以确认 ROS 2 构建、地面黄色标记场景、A/B 单次检查、返程、并发拒绝和外部取消已有实际证据；三工位完整成功、重复性和扰动恢复仍未通过验收。
