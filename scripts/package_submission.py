@@ -50,11 +50,18 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
     lab = LABS[lab_key]
     evidence_root = Path(evidence_dir).expanduser().resolve() if evidence_dir else None
     evidence_folder = evidence_root / lab_key if evidence_root else None
-    evidence = sorted((p for p in evidence_folder.glob("*") if p.is_file()
-                       and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")),
-                      key=lambda p: p.name) if evidence_folder and evidence_folder.is_dir() else []
-    if strict and len(evidence) < lab["screenshots"]:
-        raise ValueError(f"{lab_key} requires at least {lab['screenshots']} evidence files")
+    evidence_files = sorted(
+        (p for p in evidence_folder.glob("*") if p.is_file()),
+        key=lambda p: p.name,
+    ) if evidence_folder and evidence_folder.is_dir() else []
+    evidence_images = [
+        p for p in evidence_files
+        if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+    ]
+    if strict and len(evidence_images) < lab["screenshots"]:
+        raise ValueError(
+            f"{lab_key} requires at least {lab['screenshots']} screenshot files"
+        )
     report_path = ROOT / lab["report"]
     report_text = report_path.read_text(encoding="utf-8")
     report_for_check = re.sub(
@@ -148,13 +155,13 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
                 shutil.copy2(item, target / item.name)
         if bag_root:
             shutil.copytree(bag_root, staging / "rosbag", ignore=IGNORE)
-        if evidence:
+        if evidence_files:
             target = staging / "evidence"
             target.mkdir()
-            for index, item in enumerate(evidence, 1):
+            for index, item in enumerate(evidence_files, 1):
                 shutil.copy2(item, target / f"{index:02d}-{item.name}")
 
-        complete = (len(evidence) >= lab["screenshots"]
+        complete = (len(evidence_images) >= lab["screenshots"]
                 and (not lab["map_required"] or bool(map_files))
                 and source_complete
                 and (lab_key != "11-13" or bag_root is not None)
@@ -165,7 +172,8 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             f"# {lab['label']} — 提交包检查", "",
             f"- 学号：{student_id}", f"- 姓名：{name}", f"- 状态：{status}",
             f"- 源码包：{len(lab['packages'])} 个", "- 报告：实验报告.md",
-            f"- 截图：{len(evidence)} / 建议至少 {lab['screenshots']} 个文件",
+            f"- 截图：{len(evidence_images)} / 建议至少 {lab['screenshots']} 张",
+            f"- 证据文件：{len(evidence_files)} 个（包含日志、CSV、参数和截图）",
             f"- 地图附件：{'已包含并通过结构预检' if map_files else ('缺失' if lab['map_required'] else '本实验不要求')}",
             *(['- 课程地图源文件：已包含（按启动说明解码后使用）']
               if lab_key == "final-project" else []),
