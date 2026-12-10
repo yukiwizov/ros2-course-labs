@@ -32,11 +32,12 @@ RSP_PID=""
 SPAWN_PID=""
 NAV2_PID=""
 SCHEDULER_PID=""
+GUI_PID=""
 cleanup() {
   if [[ -d /tmp/inspection_debug ]]; then
     cp /tmp/inspection_debug/*.png "$OUT/" 2>/dev/null || true
   fi
-  for pid in "$SCHEDULER_PID" "$NAV2_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
+  for pid in "$GUI_PID" "$SCHEDULER_PID" "$NAV2_PID" "$SPAWN_PID" "$RSP_PID" "$GZ_PID" "$XVFB_PID"; do
     if [[ -n "$pid" ]]; then
       kill -INT -- "-$pid" 2>/dev/null || true
       sleep 1
@@ -192,11 +193,7 @@ RETURN_STATUS=FAILED
 if [[ "$RETURNING_SEEN" -eq 0 && "$RETURNED_IDLE" -eq 0 ]]; then
   RETURN_STATUS=PASSED
 fi
-if [[ -f "$OUT/inspection_success.png" ]]; then
-  timeout --kill-after=5s 10s import -window root "$OUT/inspection_success.png" || true
-fi
-
-echo '[5/5] Canceling a second in-progress task from a separate CLI process'
+echo '[5/6] Canceling a second in-progress task from a separate CLI process'
 set +e
 timeout --signal=INT --kill-after=10s 120s ros2 run inspection_robot inspection_cli submit \
   --stations "CancelA:-1.5,-1.5,1.5707963;CancelB:-1.5,-0.5,1.5707963;CancelC:-1.5,0.5,1.5707963" \
@@ -248,7 +245,37 @@ for attempt in $(seq 1 30); do
 done
 ros2 run inspection_robot inspection_cli status query >"$OUT/status_after_cancel.txt"
 grep -q 'state=IDLE' "$OUT/status_after_cancel.txt"
-timeout --kill-after=5s 10s import -window root "$OUT/inspection_cancelled.png"
+# The job runs Gazebo headlessly for navigation, so Xvfb's root window is
+# blank until a GUI client attaches. Start gzclient only after the robot tests
+# finish, capture the actual scene if rendering succeeds, then shut it down.
+echo '[6/6] Capturing the Gazebo scene for submission evidence'
+if command -v gzclient >/dev/null 2>&1; then
+  setsid gzclient --verbose >"$OUT/gzclient.log" 2>&1 &
+  GUI_PID=$!
+  sleep 8
+  if kill -0 "$GUI_PID" 2>/dev/null; then
+    timeout --kill-after=5s 10s import -window root "$OUT/gazebo_scene.png" || true
+  fi
+  kill -INT -- "-$GUI_PID" 2>/dev/null || true
+  sleep 1
+  kill -KILL -- "-$GUI_PID" 2>/dev/null || true
+  GUI_PID=""
+  if [[ -f "$OUT/gazebo_scene.png" ]]; then
+    if ! /usr/bin/python3 - "$OUT/gazebo_scene.png" <<'PY'
+from PIL import Image, ImageStat
+import sys
+image = Image.open(sys.argv[1]).convert("RGB")
+if max(ImageStat.Stat(image).stddev) < 2.0:
+    raise SystemExit("Gazebo screenshot is blank; discard it.")
+PY
+    then
+      rm -f "$OUT/gazebo_scene.png"
+      echo 'Gazebo GUI screenshot was blank; camera frames and Nav2 plan remain available.'
+    fi
+  fi
+else
+  echo 'gzclient is unavailable; retaining camera frames and Nav2 plan as visual evidence.'
+fi
 
 cp "$OUT/inspection_scheduler.log" "$OUT/state_transition_log.txt"
 cp "$OUT/inspection_scheduler.log" "$OUT/docking_error_log.txt"
