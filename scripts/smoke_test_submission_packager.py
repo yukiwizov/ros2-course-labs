@@ -45,6 +45,9 @@ def main():
             "final-project", "23333", "ykkkk", Path(directory) / "final")
         with zipfile.ZipFile(final_archive) as zf:
             names = zf.namelist()
+            final_checklist = next(name for name in names
+                                   if name.endswith("/提交前检查.md"))
+            assert "验收门槛未满足" in zf.read(final_checklist).decode("utf-8")
             assert any(name.endswith("/scripts/prepare_nav2_docking_params.py")
                        for name in names)
             assert any(name.endswith("/scripts/evaluate_docking_repeatability.py")
