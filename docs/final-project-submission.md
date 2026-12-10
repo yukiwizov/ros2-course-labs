@@ -56,7 +56,7 @@
 
 ## 4. 构建与运行
 
-完整命令见 [final_ws/README.md](../final_ws/README.md)。Nav2 使用 `scripts/prepare_nav2_docking_params.py` 从 TurtleBot3 默认 YAML 生成预停靠专用参数，将 `general_goal_checker` 容差设为 0.05 m / 0.05 rad。核心顺序：
+完整命令见 [final_ws/README.md](../final_ws/README.md)。Nav2 使用 `scripts/prepare_nav2_docking_params.py` 从 TurtleBot3 默认 YAML 生成预停靠专用参数，将 `general_goal_checker` 容差设为 0.02 m / 0.03 rad。核心顺序：
 
 1. 使用项目 world 文件启动 Gazebo。
 2. 启动 Waffle Pi 的 robot_state_publisher 并生成机器人实体。
