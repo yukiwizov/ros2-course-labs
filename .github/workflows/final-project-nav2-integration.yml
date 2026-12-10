@@ -7,6 +7,9 @@ on:
       - 'scripts/ci_gazebo_inspection.sh'
       - 'scripts/evaluate_docking_repeatability.py'
       - 'scripts/prepare_nav2_docking_params.py'
+      - 'scripts/package_submission.py'
+      - 'scripts/smoke_test_submission_packager.py'
+      - 'reports/final-project-inspection-zh.md'
       - '.github/workflows/final-project-nav2-integration.yml'
   pull_request:
     branches: [final-project]
