@@ -165,7 +165,7 @@ class VisualDockingNode(Node):
                     continue
                 ratio = max(width, height) / max(1.0, min(width, height))
                 contour_stats.append((area, ratio, width, height))
-                if ratio < 1.05 or ratio > 8.0:
+                if ratio < 1.0 or ratio > 12.0:
                     continue
                 candidates.append((area, rect, contour))
             detection = None
@@ -343,13 +343,16 @@ class VisualDockingNode(Node):
                 else:
                     stable_count = 0
                     linear = self._clamp(kp_area * area_error, max_v)
-                    # Blend image-centering and map-heading corrections,
-                    # with lateral centering dominant. A fresh odometry yaw
-                    # delta avoids relying on sparse AMCL pose updates during
-                    # the short docking maneuver.
-                    angular = self._clamp(
-                        -kp_x * lateral + kp_a * heading_error, max_w)
-                    control_axis = 'blended'
+                    # Use odometry-backed heading feedback, but apply one
+                    # correction axis at a time. This prevents the lateral
+                    # and heading terms from canceling when their signs differ.
+                    if abs(lateral) > lateral_tol:
+                        angular = -kp_x * lateral
+                        control_axis = 'lateral'
+                    else:
+                        angular = kp_a * heading_error
+                        control_axis = 'heading'
+                    angular = self._clamp(angular, max_w)
                     command = Twist()
                     command.linear.x = linear
                     command.angular.z = angular
