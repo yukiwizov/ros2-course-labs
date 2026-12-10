@@ -260,7 +260,8 @@ source /opt/ros/humble/setup.bash
 source ~/final_ws/install/setup.bash
 /usr/bin/python3 scripts/evaluate_docking_repeatability.py \
   --station B --x -1.5 --y -0.5 --yaw 1.5707963 \
-  --staging-x -2.0 --staging-y -0.5 --staging-yaw 0.0 \
+  --staging-x -1.5 --staging-y -1.5 --staging-yaw 1.5707963 \
+  --restore-x -2.0 --restore-y -0.5 --restore-yaw 0.0 \
   --trials 3 --output-dir /tmp/docking_repeatability
 ```
 
