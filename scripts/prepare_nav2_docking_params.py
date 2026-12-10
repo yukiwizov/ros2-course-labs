@@ -15,8 +15,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, help="Installed TurtleBot3 Nav2 YAML")
     parser.add_argument("--output", required=True, help="Generated docking Nav2 YAML")
-    parser.add_argument("--xy-goal-tolerance", type=float, default=0.05)
-    parser.add_argument("--yaw-goal-tolerance", type=float, default=0.05)
+    parser.add_argument("--xy-goal-tolerance", type=float, default=0.02)
+    parser.add_argument("--yaw-goal-tolerance", type=float, default=0.03)
     args = parser.parse_args()
 
     if args.xy_goal_tolerance <= 0 or args.yaw_goal_tolerance <= 0:
