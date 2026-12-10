@@ -317,8 +317,21 @@ class VisualDockingNode(Node):
                 else:
                     stable_count = 0
                     linear = self._clamp(kp_area * area_error, max_v)
-                    angular = self._clamp(
-                        -kp_x * lateral + kp_a * heading_error, max_w)
+                    # Resolve lateral and map-heading errors sequentially.
+                    # Adding both terms directly can make them cancel exactly:
+                    # at B/C the measured -5 cm lateral error requested a
+                    # positive turn while the -2.5 degree yaw error requested
+                    # an equal negative turn, leaving the robot stationary.
+                    # Heading is already within tolerance in that case, so
+                    # center the visual marker first; correct yaw only after
+                    # the marker is laterally centered.
+                    if abs(lateral) > lateral_tol:
+                        angular = -kp_x * lateral
+                        control_axis = 'lateral'
+                    else:
+                        angular = kp_a * heading_error
+                        control_axis = 'heading'
+                    angular = self._clamp(angular, max_w)
                     command = Twist()
                     command.linear.x = linear
                     command.angular.z = angular
@@ -327,7 +340,8 @@ class VisualDockingNode(Node):
                 self.get_logger().info(
                     f'[DOCK_ERROR] station={station} iteration={iterations} '
                     f'lateral={lateral:.4f} area_error={area_error:.4f} '
-                    f'heading_error_deg={angle_deg:.2f} stable={stable_count}')
+                    f'heading_error_deg={angle_deg:.2f} control={control_axis if not aligned else "hold"} '
+                    f'cmd_w={command.angular.z if not aligned else 0.0:.4f} stable={stable_count}')
                 if stable_count >= stable_required:
                     self._publish_stop()
                     response.success = True
