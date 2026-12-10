@@ -41,6 +41,8 @@ jobs:
           done
       - name: Install packaging validation dependency
         run: python -m pip install pyyaml
+      - name: Smoke-test submission packager
+        run: python scripts/smoke_test_submission_packager.py
       - name: Smoke-test final-project submission archive
         run: |
           python scripts/package_submission.py --student-id 23333 --name ykkkk \
