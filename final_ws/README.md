@@ -10,7 +10,7 @@ This workspace contains the final-project implementation, separate from the earl
 - `inspection_robot/scheduler.py`: serializes requests, drives Nav2 through
   `/navigate_to_pose`, calls visual docking, then calls the station inspection
   service, publishes feedback, returns to the initial AMCL pose, and records state.
-- `inspection_robot/docking.py`: detects vertical yellow visual panels from the Waffle Pi
+- `inspection_robot/docking.py`: detects the upright face of each yellow L-shaped floor marker from the Waffle Pi
   RGB camera with an HSV mask, image-based lateral/distance correction, an AMCL map-frame
   heading anchor, and continuous relative yaw feedback from `/odom`.
 - `inspection_robot/station_task.py`: independent service that checks the
@@ -120,7 +120,8 @@ source install/setup.bash
 ## Run
 
 The supplied world file reuses the stock `turtlebot3_world` model and adds three
-collision-free vertical yellow visual panels. The stock walls and floor layout are not edited.
+collision-free yellow L-shaped station markers. Each marker has a yellow square on
+the floor joined to an upright visual face; the stock walls and floor layout are not edited.
 The Waffle Pi model is used because this variant supplies the RGB camera needed
 for visual docking.
 
@@ -205,8 +206,8 @@ map-to-world transform, calibrate marker positions and map-frame goals before
 running. Do not treat these example coordinates as proven reachable on an
 uninspected course map.
 
-Submit at least three map-frame pre-docking poses (roughly 1.0 m before the marker,
-facing it):
+Submit at least three map-frame pre-docking poses (the supplied example is 0.65 m
+before each marker, facing it):
 
 ```bash
 ros2 run inspection_robot inspection_cli submit \
@@ -245,7 +246,7 @@ to the same pre-docking pose, docks again, and records the recovery result.
 source /opt/ros/humble/setup.bash
 source ~/final_ws/install/setup.bash
 /usr/bin/python3 scripts/evaluate_docking_repeatability.py \
-  --station A --x -1.5 --y -1.5 --yaw 1.5707963 \
+  --station B --x -1.5 --y -0.5 --yaw 1.5707963 \
   --staging-x -2.0 --staging-y -0.5 --staging-yaw 0.0 \
   --trials 3 --output-dir /tmp/docking_repeatability
 ```
