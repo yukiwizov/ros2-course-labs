@@ -219,7 +219,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 | 测试项目 | 预期结果 | 实际结果 |
 |---|---|---|
-| ROS 2 colcon 构建 | 两个功能包构建成功 | **通过**（提交 `def95c93`、`d9f1f945` 的 ROS 2 Humble build；`56bb2e54` 新控制器构建待本轮 CI 确认） |
+| ROS 2 colcon 构建 | 两个功能包构建成功 | **通过**（`56bb2e54` 的 Final project ROS 2 build run `48587524515` 成功；两个接口/机器人包均完成构建） |
 | 接口生成 | Inspection Action、RobotStatus、DockStation 构建生成 | **通过**（同一 ROS 2 Humble build） |
 | 相机话题 | `/camera/image_raw` 持续发布 sensor_msgs/Image | **通过**（最新已完成仿真约 16–19 Hz） |
 | 黄色标记检测 | 相机画面中识别到黄色矩形标记 | **通过**（A/B/C 均检测到） |
