@@ -174,9 +174,9 @@ Terminal 5 — Nav2 using the course map and tighter pre-docking goal tolerances
 source /opt/ros/humble/setup.bash
 source ~/final_ws/install/setup.bash
 export TURTLEBOT3_MODEL=waffle_pi
-cd ~/ros2-course-labs
+REPO_ROOT="$PWD"  # Run from the repository root or extracted submission-package root.
 NAV2_PARAMS="$(ros2 pkg prefix turtlebot3_navigation2)/share/turtlebot3_navigation2/param/humble/waffle_pi.yaml"
-/usr/bin/python3 scripts/prepare_nav2_docking_params.py \
+/usr/bin/python3 "$REPO_ROOT/scripts/prepare_nav2_docking_params.py" \
   --input "$NAV2_PARAMS" --output /tmp/waffle_pi_docking.yaml \
   --xy-goal-tolerance 0.05 --yaw-goal-tolerance 0.05
 ros2 launch turtlebot3_navigation2 navigation2.launch.py \
