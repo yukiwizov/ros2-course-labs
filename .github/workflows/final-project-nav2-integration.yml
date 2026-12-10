@@ -6,12 +6,14 @@ on:
       - 'final_ws/**'
       - 'scripts/ci_gazebo_inspection.sh'
       - 'scripts/evaluate_docking_repeatability.py'
+      - 'scripts/prepare_nav2_docking_params.py'
       - '.github/workflows/final-project-nav2-integration.yml'
   pull_request:
     branches: [final-project]
     paths:
       - 'final_ws/**'
       - 'scripts/ci_gazebo_inspection.sh'
+      - 'scripts/prepare_nav2_docking_params.py'
       - '.github/workflows/final-project-nav2-integration.yml'
 permissions:
   contents: read
