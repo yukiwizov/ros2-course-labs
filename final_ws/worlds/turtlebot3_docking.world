@@ -3,12 +3,12 @@
   <world name="default">
     <include><uri>model://ground_plane</uri></include>
     <include><uri>model://sun</uri></include>
-    <!-- Reuse the stock TurtleBot3 world model unchanged; only add visual docking panels. -->
+    <!-- Reuse the stock TurtleBot3 world model unchanged; add visual-only L-shaped station markers. -->
     <include><uri>model://turtlebot3_world</uri></include>
 
-    <!-- Vertical, visual-only panels sit 0.65 m ahead of each station pose.
-         The robot approaches facing +Y, so its front camera sees the panel
-         without requiring a floor-facing camera. Panels have no collision. -->
+    <!-- L-shaped visual-only markers sit 0.65 m ahead of each station pose.
+         Each has a floor decal and an upright face for the forward camera.
+         The marker visuals have no collision. -->
     <model name="yellow_docking_marker_A">
       <pose>-1.50 -0.85 0.18 0 0 0</pose><static>true</static>
       <link name="marker">
