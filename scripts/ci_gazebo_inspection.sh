@@ -65,8 +65,15 @@ timeout --kill-after=5s 20s ros2 topic echo /camera/image_raw sensor_msgs/msg/Im
 ros2 topic info /camera/image_raw --verbose >"$OUT/camera_topic_info.txt"
 timeout --kill-after=3s 8s ros2 topic hz /camera/image_raw >"$OUT/camera_topic_hz.txt" 2>&1 || true
 
-echo '[1/5] Launching Nav2 with the previously generated course map'
-setsid ros2 launch turtlebot3_navigation2 navigation2.launch.py map:="$MAP_FILE" use_sim_time:=true >"$OUT/nav2_launch.log" 2>&1 &
+echo '[1/5] Launching Nav2 headlessly with the previously generated course map'
+# The TurtleBot3 convenience launch always starts RViz as a separate process.
+# This CI job only needs Nav2 actions/services; omitting RViz substantially
+# reduces memory pressure alongside Gazebo's software-rendered camera.
+NAV2_PARAMS="$(ros2 pkg prefix turtlebot3_navigation2)/share/turtlebot3_navigation2/param/humble/waffle_pi.yaml"
+test -f "$NAV2_PARAMS"
+setsid ros2 launch nav2_bringup bringup_launch.py \
+  map:="$MAP_FILE" params_file:="$NAV2_PARAMS" use_sim_time:=true \
+  >"$OUT/nav2_launch.log" 2>&1 &
 NAV2_PID=$!
 sleep 15
 
