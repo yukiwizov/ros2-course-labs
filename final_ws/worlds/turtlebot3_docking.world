@@ -20,6 +20,16 @@
             <emissive>0.35 0.30 0.0 1</emissive>
           </material>
         </visual>
+        <!-- A matching floor decal makes the station marker visible on the ground. -->
+        <visual name="yellow_floor_pad">
+          <pose>0 0 -0.175 0 0 0</pose>
+          <geometry><box><size>0.42 0.42 0.01</size></box></geometry>
+          <material>
+            <ambient>1.0 1.0 0.0 1</ambient>
+            <diffuse>1.0 1.0 0.0 1</diffuse>
+            <emissive>0.35 0.30 0.0 1</emissive>
+          </material>
+        </visual>
       </link>
     </model>
     <model name="yellow_docking_marker_B">
@@ -33,6 +43,16 @@
             <emissive>0.35 0.30 0.0 1</emissive>
           </material>
         </visual>
+        <!-- A matching floor decal makes the station marker visible on the ground. -->
+        <visual name="yellow_floor_pad">
+          <pose>0 0 -0.175 0 0 0</pose>
+          <geometry><box><size>0.42 0.42 0.01</size></box></geometry>
+          <material>
+            <ambient>1.0 1.0 0.0 1</ambient>
+            <diffuse>1.0 1.0 0.0 1</diffuse>
+            <emissive>0.35 0.30 0.0 1</emissive>
+          </material>
+        </visual>
       </link>
     </model>
     <model name="yellow_docking_marker_C">
@@ -40,6 +60,16 @@
       <link name="marker">
         <visual name="yellow_pad">
           <geometry><box><size>0.42 0.02 0.36</size></box></geometry>
+          <material>
+            <ambient>1.0 1.0 0.0 1</ambient>
+            <diffuse>1.0 1.0 0.0 1</diffuse>
+            <emissive>0.35 0.30 0.0 1</emissive>
+          </material>
+        </visual>
+        <!-- A matching floor decal makes the station marker visible on the ground. -->
+        <visual name="yellow_floor_pad">
+          <pose>0 0 -0.175 0 0 0</pose>
+          <geometry><box><size>0.42 0.42 0.01</size></box></geometry>
           <material>
             <ambient>1.0 1.0 0.0 1</ambient>
             <diffuse>1.0 1.0 0.0 1</diffuse>
