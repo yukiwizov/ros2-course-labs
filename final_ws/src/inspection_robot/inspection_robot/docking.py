@@ -42,7 +42,7 @@ class VisualDockingNode(Node):
         self.declare_parameter('lateral_tolerance', 0.035)
         self.declare_parameter('angle_tolerance_deg', 4.0)
         self.declare_parameter('stable_frames', 8)
-        self.declare_parameter('max_duration', 25.0)
+        self.declare_parameter('max_duration', 35.0)
         self.declare_parameter('camera_timeout', 1.0)
         self.declare_parameter('kp_lateral', 0.60)
         self.declare_parameter('kp_angle', 0.08)
@@ -281,6 +281,7 @@ class VisualDockingNode(Node):
             odom_yaw_anchor = self._latest_odom_yaw
         stable_count = 0
         iterations = 0
+        control_axis = None
         last_errors = (float('inf'), float('inf'), float('inf'))
         self.get_logger().info(
             f'[DOCK] start station={station} target_yaw={target_yaw:.4f} rad')
@@ -346,12 +347,21 @@ class VisualDockingNode(Node):
                     # Use odometry-backed heading feedback, but apply one
                     # correction axis at a time. This prevents the lateral
                     # and heading terms from canceling when their signs differ.
-                    if abs(lateral) > lateral_tol:
-                        angular = -kp_x * lateral
+                    if control_axis is None:
+                        control_axis = (
+                            'lateral' if abs(lateral) > lateral_tol else 'heading')
+                    # Hysteresis avoids rapidly switching axes around the
+                    # lateral threshold while a large heading correction is
+                    # still in progress.
+                    if control_axis == 'lateral':
+                        if abs(lateral) <= lateral_tol * 0.70:
+                            control_axis = 'heading'
+                    elif abs(lateral) > lateral_tol * 1.50:
                         control_axis = 'lateral'
+                    if control_axis == 'lateral':
+                        angular = -kp_x * lateral
                     else:
                         angular = kp_a * heading_error
-                        control_axis = 'heading'
                     angular = self._clamp(angular, max_w)
                     command = Twist()
                     command.linear.x = linear
