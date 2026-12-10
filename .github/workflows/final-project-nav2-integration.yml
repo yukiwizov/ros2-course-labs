@@ -10,6 +10,7 @@ on:
       - 'scripts/package_submission.py'
       - 'scripts/smoke_test_submission_packager.py'
       - 'reports/final-project-inspection-zh.md'
+      - 'docs/final-project-submission.md'
       - '.github/workflows/final-project-nav2-integration.yml'
   pull_request:
     branches: [final-project]
