@@ -373,7 +373,8 @@ class VisualDockingNode(Node):
                     f'lateral={lateral:.4f} area_error={area_error:.4f} '
                     f'heading_error_deg={angle_deg:.2f} control={control_axis if not aligned else "hold"} '
                     f'cmd_w={command.angular.z if not aligned else 0.0:.4f} '
-                    f'odom_yaw={odom_yaw:.4f} stable={stable_count}')
+                    f'odom_yaw={odom_yaw:.4f} current_yaw={current_yaw:.4f} '
+                    f'target_yaw={target_yaw:.4f} stable={stable_count}')
                 if stable_count >= stable_required:
                     self._publish_stop()
                     response.success = True
