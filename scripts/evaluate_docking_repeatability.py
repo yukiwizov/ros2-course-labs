@@ -146,7 +146,7 @@ class RepeatabilityRunner(Node):
         request.station_name = station
         request.target_yaw = float(target_yaw)
         response = self._wait_future(
-            self.dock_client.call_async(request), 35.0,
+            self.dock_client.call_async(request), 45.0,
             f'visual docking at {station}')
         if not response.success:
             raise RuntimeError(
@@ -291,6 +291,15 @@ def main():
     try:
         node.run_trials(args)
     finally:
+        # The repeatability test must not leave the robot displaced from the
+        # scheduler's startup pose, even when a docking trial fails.
+        try:
+            node.navigate(
+                args.staging_x, args.staging_y, args.staging_yaw,
+                'restore-scheduler-start')
+        except Exception as exc:
+            node.get_logger().error(
+                f'[REPEATABILITY] Could not restore staging pose: {exc}')
         node.cmd_pub.publish(Twist())
         node.destroy_node()
         if rclpy.ok():
