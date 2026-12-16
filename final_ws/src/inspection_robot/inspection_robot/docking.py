@@ -282,6 +282,7 @@ class VisualDockingNode(Node):
         stable_count = 0
         iterations = 0
         control_axis = None
+        priority_axis = None
         last_errors = (float('inf'), float('inf'), float('inf'))
         self.get_logger().info(
             f'[DOCK] start station={station} target_yaw={target_yaw:.4f} rad')
@@ -344,29 +345,51 @@ class VisualDockingNode(Node):
                 else:
                     stable_count = 0
                     linear = self._clamp(kp_area * area_error, max_v)
-                    # Combine image-centering and map-frame heading feedback,
-                    # but do not let their opposing terms cancel into a zero
-                    # command while either measured error is still out of
-                    # tolerance. That creates a false equilibrium: the robot
-                    # stops moving although docking has not converged.
+                    # The image-centering and map-heading terms can oppose
+                    # each other. A weighted sum then creates a small limit
+                    # cycle just outside one tolerance band. Select one axis
+                    # while it is out of tolerance, and retain that priority
+                    # until it has a clear margin inside its band (hysteresis).
                     heading_term = kp_a * heading_error
                     lateral_term = -kp_x * lateral
-                    control_axis = 'coupled'
-                    angular = self._clamp(heading_term + lateral_term, max_w)
-                    if abs(angular) < 0.01:
-                        # Break a cancellation stall by following the larger
-                        # normalized tolerance violation. This preserves the
-                        # ordinary coupled controller away from the singular
-                        # case and gives priority to the error furthest from
-                        # its acceptance band.
-                        heading_violation = abs(angle_deg) / max(angle_tol, 1e-6)
-                        lateral_violation = abs(lateral) / max(lateral_tol, 1e-6)
-                        if lateral_violation >= heading_violation:
-                            angular = self._clamp(lateral_term, max_w)
-                            control_axis = 'lateral_escape'
-                        else:
-                            angular = self._clamp(heading_term, max_w)
-                            control_axis = 'heading_escape'
+                    heading_ratio = abs(angle_deg) / max(angle_tol, 1e-6)
+                    lateral_ratio = abs(lateral) / max(lateral_tol, 1e-6)
+
+                    # Release the selected axis only after it is comfortably
+                    # inside tolerance. If the other axis becomes materially
+                    # worse while both are out of tolerance, transfer priority.
+                    if priority_axis == 'lateral':
+                        if lateral_ratio <= 0.85:
+                            priority_axis = None
+                        elif (heading_ratio > 1.15
+                              and heading_ratio > lateral_ratio * 1.10):
+                            priority_axis = 'heading'
+                    elif priority_axis == 'heading':
+                        if heading_ratio <= 0.85:
+                            priority_axis = None
+                        elif (lateral_ratio > 1.15
+                              and lateral_ratio > heading_ratio * 1.10):
+                            priority_axis = 'lateral'
+
+                    if priority_axis is None:
+                        if lateral_ratio > 1.0 or heading_ratio > 1.0:
+                            if lateral_ratio >= heading_ratio:
+                                priority_axis = 'lateral'
+                            else:
+                                priority_axis = 'heading'
+
+                    if priority_axis == 'lateral':
+                        angular = self._clamp(lateral_term, max_w)
+                        control_axis = 'lateral_priority'
+                    elif priority_axis == 'heading':
+                        angular = self._clamp(heading_term, max_w)
+                        control_axis = 'heading_priority'
+                    else:
+                        # Both angular errors are within their acceptance
+                        # bands. Do not rotate merely because the area error
+                        # still requires a small forward/backward correction.
+                        angular = 0.0
+                        control_axis = 'within_angular_tolerances'
                     command = Twist()
                     command.linear.x = linear
                     command.angular.z = angular
