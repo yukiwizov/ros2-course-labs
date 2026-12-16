@@ -44,6 +44,62 @@ LABS = {
 }
 
 
+FINAL_PROJECT_REQUIRED_CHECKS = (
+    "three_station_nav2_inspection=PASSED",
+    "visual_docking_A_B_C=PASSED",
+    "return_to_start=PASSED",
+    "docking_repeatability=PASSED",
+    "external_action_cancel=PASSED",
+    "concurrent_goal_rejection=PASSED",
+    "scheduler_recovered_to_idle=PASSED",
+)
+
+
+def validate_final_project_evidence(evidence_folder):
+    """Require run-produced acceptance logs, not a report-text assertion."""
+    if not evidence_folder or not evidence_folder.is_dir():
+        return False, "缺少本轮运行证据目录"
+
+    metrics_path = evidence_folder / "inspection_metrics.txt"
+    if not metrics_path.is_file():
+        return False, "缺少 inspection_metrics.txt（本轮集成验收未完整通过）"
+
+    metrics_text = metrics_path.read_text(encoding="utf-8", errors="replace")
+    missing = [marker for marker in FINAL_PROJECT_REQUIRED_CHECKS
+               if marker not in metrics_text.splitlines()]
+    if missing:
+        return False, "集成验收指标未全部通过：" + ", ".join(missing)
+
+    success_log = evidence_folder / "inspection_success.log"
+    if not success_log.is_file() or (
+        "Completed 3 station(s); 0 issue(s). All checks passed."
+        not in success_log.read_text(encoding="utf-8", errors="replace")
+    ):
+        return False, "缺少三站零问题的 Action result 原始日志"
+
+    repeatability_candidates = (
+        evidence_folder / "docking_repeatability" / "docking_repeatability_metrics.txt",
+        evidence_folder / "docking_repeatability.log",
+    )
+    repeatability_text = "\\n".join(
+        item.read_text(encoding="utf-8", errors="replace")
+        for item in repeatability_candidates if item.is_file()
+    )
+    required_repeatability = (
+        "repeatability=PASS",
+        "max_position_spread_m=",
+        "max_yaw_spread_deg=",
+        "perturbed_recovery_position_error_m=",
+        "perturbed_recovery_yaw_error_deg=",
+    )
+    missing_repeatability = [marker for marker in required_repeatability
+                             if marker not in repeatability_text]
+    if missing_repeatability:
+        return False, "缺少完整重复停靠/扰动恢复指标：" + ", ".join(missing_repeatability)
+
+    return True, "本轮日志、三站 result、取消/并发和重复性指标均通过"
+
+
 def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
                   bag_dir=None, evidence_dir=None, strict=False,
                   workspace_source_dir=None):
@@ -161,10 +217,13 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             for index, item in enumerate(evidence_files, 1):
                 shutil.copy2(item, target / f"{index:02d}-{item.name}")
 
-        submission_gate_passed = (
-            lab_key != "final-project"
-            or "当前验收门槛：核心必做通过；选做精对准通过" in report_text
-        )
+        if lab_key == "final-project":
+            submission_gate_passed, evidence_gate_message = (
+                validate_final_project_evidence(evidence_folder)
+            )
+        else:
+            submission_gate_passed = True
+            evidence_gate_message = "不适用"
         gate_status = (
             "不适用" if lab_key != "final-project"
             else ("通过" if submission_gate_passed else "未通过")
@@ -175,8 +234,8 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
                 and (lab_key != "11-13" or bag_root is not None)
                 and not unresolved
                 and submission_gate_passed)
-        status = ("材料数量检查通过；仍需人工核对报告和真实结果" if complete
-                  else "草稿：验收门槛未满足或证据不足，不能直接作为最终作业提交")
+        status = ("材料数量与本轮自动化证据检查通过；仍需人工核对报告和真实结果" if complete
+                  else "草稿：本轮验收门槛未满足或证据不足，不能直接作为最终作业提交")
         lines = [
             f"# {lab['label']} — 提交包检查", "",
             f"- 学号：{student_id}", f"- 姓名：{name}", f"- 状态：{status}",
@@ -184,6 +243,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
             f"- 截图：{len(evidence_images)} / 建议至少 {lab['screenshots']} 张",
             f"- 证据文件：{len(evidence_files)} 个（包含日志、CSV、参数和截图）",
             f"- 核心/选做验收门槛：{gate_status}",
+            f"- 自动化证据核验：{evidence_gate_message}",
             f"- 地图附件：{'已包含并通过结构预检' if map_files else ('缺失' if lab['map_required'] else '本实验不要求')}",
             *(['- 课程地图源文件：已包含（按启动说明解码后使用）']
               if lab_key == "final-project" else []),
