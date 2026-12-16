@@ -5,7 +5,7 @@
 - 姓名：ykkkk（提交前核对）
 - 学号：23333（提交前核对）
 - 实验日期：2026-12-16（GitHub Actions 仿真验证日期；提交前核对）
-- 当前验收门槛：核心必做存在一次完整通过记录，但跨运行稳定性尚未达标（run `49700502762` 通过、`49702585609` 的 B/C 停靠失败）；选做精对准未通过
+- 当前验收门槛：核心必做曾在 run `49700502762` 完整通过，但后续复测 `49702585609`、`49703700534`、`49704523964` 均至少有一个工位停靠失败，跨运行稳定性尚未达标；选做精对准未通过
 - 环境：Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle Pi / Gazebo Classic / Nav2
 - 工作空间：`~/final_ws`
 - 地图：仓库内 `final_ws/maps/course_map.yaml` 与 `course_map.pgm.gz.b64`（本地复现时可替换为课程实测地图）
@@ -172,7 +172,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 ### 5.3 P 控制与停止条件
 
-控制器根据标记面积、图像横向中心和目标偏航误差计算低速线速度与角速度。标记面积误差用于前后靠近；停靠开始时以 AMCL 朝向建立 map-frame 基准，停靠期间使用 `/odom` 的相对偏航增量获得连续反馈。旧版角速度采用 `kp_angle * heading_error - kp_lateral * lateral`，在两项相互抵消时出现零输出；提交 `6f138e55` 添加的脱困分支虽让 run `49700502762` 完成 A/B/C 主流程，但 run `49702585609` 的 B 站重复性试验仍在 `lateral_escape` 与耦合控制之间形成约 0.039–0.053 的横向误差极限环。提交 `2b8af54e` 改为按超差轴优先控制，并用 1.0 容差边界释放当前轴、在双轴均超差时设置优先级滞回；当横向与航向误差都在阈值内时，若只剩面积误差则不再施加角速度。该版本的效果尚待对应 Gazebo/Nav2 CI 实测。当前 Nav2 `general_goal_checker` 容差为 0.05 m / 0.05 rad；默认视觉停靠阈值为 `lateral_tolerance=0.035`、`area_tolerance=0.015`、`angle_tolerance_deg=4.0`，连续稳定帧数 8。
+控制器根据标记面积、图像横向中心和目标偏航误差计算低速线速度与角速度。标记面积误差用于前后靠近；停靠开始时以 AMCL 朝向建立 map-frame 基准，停靠期间使用 `/odom` 的相对偏航增量获得连续反馈。旧版耦合律 `kp_angle * heading_error - kp_lateral * lateral` 在两项抵消时出现零输出；提交 `6f138e55` 添加的脱困逻辑曾让 run `49700502762` 完成 A/B/C，但 run `49702585609` 与 `49703700534` 的 B 站重复性试验仍出现单轴/耦合模式切换形成的极限环。提交 `2b8af54e` 尝试带滞回的双轴优先控制，但 run `49704523964` 的 C 站实测在 `lateral_priority` 与 `heading_priority` 间反复切换，误差扩大到横向 0.07–0.145 m、航向约 10–12°。最新提交 `39fe8d6d` 改为混合控制：仅横向或航向单独超差时使用对应单轴反馈；两轴同时超差时使用耦合反馈，并仅在合成角速度接近零时启动脱困项；两轴均合格时不再因面积误差继续转向。该版本效果尚待 Gazebo/Nav2 实测。当前 Nav2 `general_goal_checker` 容差为 0.05 m / 0.05 rad；视觉停靠阈值为 `lateral_tolerance=0.035`、`area_tolerance=0.015`、`angle_tolerance_deg=4.0`，连续稳定帧数 8。
 
 当横向偏差、面积偏差和角度偏差同时进入阈值，并连续满足 `stable_frames` 帧时，停靠成功；节点发布零速度并返回误差、迭代次数。若相机图像过期、黄色标记丢失、前方 LaserScan 距离过近或达到超时，则发布零速度并返回失败。每帧误差以 `[DOCK_ERROR]` 日志记录，成功以 `[DOCK] success` 记录。
 
@@ -190,7 +190,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 5. 人为挪偏后重新对准的日志和截图；
 6. 检查服务调用发生在停靠成功之后的日志证据。
 
-重复性测试使用 `scripts/evaluate_docking_repeatability.py`，要求在 B 工位完成三次独立导航/停靠，记录 AMCL 位姿，再施加旋转和前进扰动并重新对准。run `49702585609`（提交 `a6ab3212`）的首轮停靠超时（lateral=0.1016、angle=6.10°），一次原地重试后仍超时（lateral=0.0406、angle=3.03°），未执行三轮统计和扰动恢复。提交 `a6ab3212` 已让每次停靠遵循调度器 `recovery_attempts=1` 的重试策略；提交 `2b8af54e` 又更改了控制器优先级逻辑。修订后脚本及控制器的效果等待新 CI 结果。
+重复性测试使用 `scripts/evaluate_docking_repeatability.py`，要求在 B 工位完成三次独立导航/停靠并记录 AMCL 位姿，再施加旋转和前进扰动后重新对准。run `49702585609` 的 B 站首轮 lateral=0.1016、angle=6.10°，一次原地重试后仍为 lateral=0.0406、angle=3.03°；run `49703700534` 首轮 lateral=0.1047、angle=5.37°，重试后 lateral=0.0875、angle=4.79°；二者均未完成三轮位姿统计或扰动恢复。run `49704523964` 则在首轮停靠前遇到 Nav2 staging 目标接受超时。提交 `a6ab3212` 已让每次停靠按调度器 `recovery_attempts=1` 策略重试；提交 `39fe8d6d` 更新混合控制律，效果等待新一轮 CI。
 
 ## 六、工位检查内容
 
@@ -224,16 +224,16 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 | 接口生成 | Inspection Action、RobotStatus、DockStation 构建生成 | **通过**（同一 ROS 2 Humble build） |
 | 相机话题 | `/camera/image_raw` 持续发布 sensor_msgs/Image | **通过**（平均约 18.2 Hz，测得最大帧间隔约 0.344 s） |
 | 黄色标记检测 | 相机画面中识别到黄色矩形标记 | **通过**（A/B/C 三站均检测到） |
-| 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | **跨运行不稳定**（run `49700502762` 中 A/B/C 最终均成功，B/C 各经一次原地重试；run `49702585609` 中只有 A 成功，B/C 停靠超时，表明仍存在随机性） |
+| 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | **跨运行不稳定**（run `49700502762` 中 A/B/C 均成功；`49702585609` 中 B/C 失败；`49703700534` 中 A 失败；`49704523964` 中 B 失败） |
 | 检查顺序 | DockStation 成功后才调用 /inspection/perform | **通过**（A/B/C 均在停靠成功后执行 LaserScan 检查） |
-| 三工位巡检 | Nav2 到达三个预停靠位姿并完成视觉停靠 | **曾通过但未稳定复现**（run `49700502762` 返回 `Completed 3 station(s); 0 issue(s). All checks passed.`；run `49702585609` 为 2 个 issue，B/C 检查跳过） |
-| 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（run `49702585609` B 站首轮超时，原地重试后仍超时，最后 lateral=0.0406、angle=3.03°；未形成三轮位姿统计） |
-| 挪偏恢复 | 人为挪偏后重新收敛到相同停靠位置 | **未完成**（B 站重复停靠在第一轮失败后退出，扰动恢复阶段未执行） |
-| LaserScan 检查 | 每个已对准工位返回检查结果 | **不稳定**（run `49700502762` A/B/C 有效采样 319/328/329；run `49702585609` 仅 A 完成检查，325 个有效采样，B/C 跳过） |
+| 三工位巡检 | Nav2 到达三个预停靠位姿并完成视觉停靠 | **曾通过但未稳定复现**（run `49700502762` 返回 0 issue；后续 `49702585609` 有 2 issue，`49703700534` 与 `49704523964` 各有 1 issue） |
+| 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（run `49702585609` 两次停靠尝试后横向误差 0.0406 m；run `49703700534` 两次尝试后横向误差 0.0875 m；均未形成三轮位姿统计） |
+| 挪偏恢复 | 人为挪偏后重新收敛到相同停靠位置 | **未完成**（重复停靠均未完成第一轮，扰动恢复阶段未执行；run `49704523964` 在 staging 导航阶段超时） |
+| LaserScan 检查 | 每个已对准工位返回检查结果 | **不稳定**（run `49700502762` A/B/C 有效采样 319/328/329；run `49702585609` 仅 A 完成 325 个采样；run `49703700534` B/C 完成 331/333 个采样；run `49704523964` A/C 完成 321/324 个采样） |
 | Feedback / Result | 客户端收到每站进度和最终汇总 | **已验证**（run `49700502762` 收到 3 个工位成功、0 issue；run `49702585609` 收到 A 成功、B/C 失败的 2 issue 汇总） |
 | 返回起点 | 所有工位处理后回到开始时 AMCL 位姿 | **通过**（日志记录 `RETURNING -> IDLE`，状态服务显示 `state=IDLE accepting_tasks=True`） |
 | 并发请求与取消 | 第二个任务被拒绝；取消时底盘停止并回到 IDLE | **通过**（第二个任务被拒绝；外部取消请求成功；取消后 `state=IDLE accepting_tasks=True`） |
-| 异常恢复 | 导航、相机或检查异常被记录，后续工位继续执行 | **部分通过**（run `49700502762` 中 B/C 经一次重试成功；run `49702585609` 中 B/C 经重试仍失败，取消和并发路径均独立通过） |
+| 异常恢复 | 导航、相机或检查异常被记录，后续工位继续执行 | **部分通过**（成功路径中 B/C 可在重试后完成；其他运行仍有工位重试失败；取消和并发路径独立通过） |
 
 ### 8.1 状态序列日志
 
@@ -250,7 +250,7 @@ IDLE -> NAVIGATING (CancelA) -> IDLE (external cancel)
 
 ### 8.2 运行截图与证据文件
 
-CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49700502762>（三站通过的一次运行）以及 <https://github.com/yukiwizov/ros2-course-labs/actions/runs/49702585609>（后续不稳定复测，Artifact ID `16957075481`）。
+CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49700502762>（曾完整通过），<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49702585609>（Artifact `16957075481`），<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49703700534>（Artifact `16956937935`），<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49704523964>（Artifact `16957875302`）。
 
 run `49700502762` 的证据包包含 Gazebo 场景截图 `gazebo_scene.png`、Nav2 初始化规划图、相机首帧和 A/B/C 停靠前后截图；run `49702585609` 另保留了 A 成功、B/C 超时以及重复性试验首轮图像。后者的控制日志记录了 B 站在 `lateral_escape` 与 `coupled` 之间频繁切换，横向误差停留在 0.039–0.053，未形成稳定收敛。
 
