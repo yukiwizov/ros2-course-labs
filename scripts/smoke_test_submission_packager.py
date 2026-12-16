@@ -3,7 +3,7 @@
 import tempfile
 from pathlib import Path
 import zipfile
-from package_submission import ROOT, build_archive
+from package_submission import ROOT, build_archive, validate_final_project_evidence
 import shutil
 
 
@@ -42,12 +42,41 @@ def main():
         with zipfile.ZipFile(strict_archive) as zf:
             checklist = next(name for name in zf.namelist()
                              if name.endswith("/提交前检查.md"))
-            assert "材料数量检查通过" in zf.read(checklist).decode("utf-8")
+            assert "材料数量与本轮自动化证据检查通过" in zf.read(checklist).decode("utf-8")
             assert any(name.endswith("-run.log") for name in zf.namelist())
             assert any(name.endswith("-metrics.csv") for name in zf.namelist())
             assert any(name.endswith("-trial_01_after.png") for name in zf.namelist())
             assert any(name.endswith("-docking_repeatability.csv")
                        for name in zf.namelist())
+
+        final_evidence_root = Path(directory) / "final-evidence"
+        final_evidence = final_evidence_root / "final-project"
+        final_evidence.mkdir(parents=True)
+        assert not validate_final_project_evidence(final_evidence)[0]
+        required_checks = (
+            "three_station_nav2_inspection=PASSED",
+            "visual_docking_A_B_C=PASSED",
+            "return_to_start=PASSED",
+            "docking_repeatability=PASSED",
+            "external_action_cancel=PASSED",
+            "concurrent_goal_rejection=PASSED",
+            "scheduler_recovered_to_idle=PASSED",
+        )
+        (final_evidence / "inspection_metrics.txt").write_text(
+            "\\n".join(required_checks) + "\\n", encoding="utf-8")
+        (final_evidence / "inspection_success.log").write_text(
+            "Completed 3 station(s); 0 issue(s). All checks passed.\\n",
+            encoding="utf-8")
+        final_repeatability = final_evidence / "docking_repeatability"
+        final_repeatability.mkdir()
+        (final_repeatability / "docking_repeatability_metrics.txt").write_text(
+            "repeatability=PASS\\n"
+            "max_position_spread_m=0.0640\\n"
+            "max_yaw_spread_deg=4.095\\n"
+            "perturbed_recovery_position_error_m=0.0476\\n"
+            "perturbed_recovery_yaw_error_deg=1.850\\n",
+            encoding="utf-8")
+        assert validate_final_project_evidence(final_evidence)[0]
 
         final_archive = build_archive(
             "final-project", "23333", "ykkkk", Path(directory) / "final")
