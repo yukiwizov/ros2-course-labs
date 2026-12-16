@@ -76,7 +76,7 @@
 - `scripts/ci_gazebo_inspection.sh`：集成运行入口，输出日志、地图、截图和指标到 `/tmp/inspection_evidence/`。
 - `scripts/smoke_test_inspection_cli.py`：验证工位参数格式、工位数量、坐标有限性和姿态四元数。
 
-**当前验证结果：** CI run `49700502762`（提交 `6f138e55`）已在 Gazebo/Nav2 中完成 A/B/C 三站任务，Action result 为 `Completed 3 station(s); 0 issue(s). All checks passed.` A/B/C 的 LaserScan 有效采样数为 319/328/329；B、C 首次视觉停靠超时后各经一次恢复重试成功。机器人成功返回初始位姿，外部取消、并发目标拒绝和取消后恢复 IDLE 均通过。独立重复性测试第一轮 B 站停靠超时（lateral=0.0894、angle=4.76°），所以没有完成三轮位姿统计，也没有执行挪偏恢复。提交 `a6ab3212` 已让重复性脚本按生产调度器策略增加一次原地重试，并记录失败尝试；修订后的重复性/挪偏恢复验证仍等待新 CI 结果。CI 证据包可从 [run 49700502762](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49700502762) 的 Artifacts 下载；个人复现以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
+**当前验证结果：** 已有一次端到端核心流程通过记录：CI run `49700502762`（提交 `6f138e55`）完成 A/B/C 三站巡检，Action result 为 `Completed 3 station(s); 0 issue(s). All checks passed.` A/B/C 的 LaserScan 有效采样数为 319/328/329，B、C 首次停靠超时后各经一次原地重试成功，返航、外部取消和并发拒绝均通过。但后续复测 run `49702585609`（提交 `a6ab3212`）仅 A 站成功，B/C 停靠失败；B 站重复试验一次原地重试后仍以 lateral=0.0406、angle=3.03° 超时，尚未完成三次重复位姿或挪偏恢复。日志显示横向/航向反馈切换形成小幅极限环。提交 `2b8af54e` 已改为带滞回的超差轴优先控制；其 Gazebo/Nav2 实测结果尚待取得。因此核心功能具备成功运行证据，但跨运行稳定性尚未达标，选做精对准也未通过。证据见 [run 49700502762](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49700502762) 与 [run 49702585609](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49702585609)。
 
 ## 6. 15% 附加选做：工位精对准
 
