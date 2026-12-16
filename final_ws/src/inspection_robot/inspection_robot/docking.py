@@ -344,15 +344,29 @@ class VisualDockingNode(Node):
                 else:
                     stable_count = 0
                     linear = self._clamp(kp_area * area_error, max_v)
-                    # Couple image-centering and map-frame heading feedback.
-                    # The previous exclusive-axis controller oscillated when
-                    # centering the marker required a turn opposite to the
-                    # remaining heading correction. A weighted sum gives a
-                    # single continuous command and lets the gains define the
-                    # equilibrium between the two measured errors.
+                    # Combine image-centering and map-frame heading feedback,
+                    # but do not let their opposing terms cancel into a zero
+                    # command while either measured error is still out of
+                    # tolerance. That creates a false equilibrium: the robot
+                    # stops moving although docking has not converged.
+                    heading_term = kp_a * heading_error
+                    lateral_term = -kp_x * lateral
                     control_axis = 'coupled'
-                    angular = kp_a * heading_error - kp_x * lateral
-                    angular = self._clamp(angular, max_w)
+                    angular = self._clamp(heading_term + lateral_term, max_w)
+                    if abs(angular) < 0.01:
+                        # Break a cancellation stall by following the larger
+                        # normalized tolerance violation. This preserves the
+                        # ordinary coupled controller away from the singular
+                        # case and gives priority to the error furthest from
+                        # its acceptance band.
+                        heading_violation = abs(angle_deg) / max(angle_tol, 1e-6)
+                        lateral_violation = abs(lateral) / max(lateral_tol, 1e-6)
+                        if lateral_violation >= heading_violation:
+                            angular = self._clamp(lateral_term, max_w)
+                            control_axis = 'lateral_escape'
+                        else:
+                            angular = self._clamp(heading_term, max_w)
+                            control_axis = 'heading_escape'
                     command = Twist()
                     command.linear.x = linear
                     command.angular.z = angular
