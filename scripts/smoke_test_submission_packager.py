@@ -63,18 +63,18 @@ def main():
             "scheduler_recovered_to_idle=PASSED",
         )
         (final_evidence / "inspection_metrics.txt").write_text(
-            "\\n".join(required_checks) + "\\n", encoding="utf-8")
+            "\n".join(required_checks) + "\n", encoding="utf-8")
         (final_evidence / "inspection_success.log").write_text(
-            "Completed 3 station(s); 0 issue(s). All checks passed.\\n",
+            "Completed 3 station(s); 0 issue(s). All checks passed.\n",
             encoding="utf-8")
         final_repeatability = final_evidence / "docking_repeatability"
         final_repeatability.mkdir()
         (final_repeatability / "docking_repeatability_metrics.txt").write_text(
-            "repeatability=PASS\\n"
-            "max_position_spread_m=0.0640\\n"
-            "max_yaw_spread_deg=4.095\\n"
-            "perturbed_recovery_position_error_m=0.0476\\n"
-            "perturbed_recovery_yaw_error_deg=1.850\\n",
+            "repeatability=PASS\n"
+            "max_position_spread_m=0.0640\n"
+            "max_yaw_spread_deg=4.095\n"
+            "perturbed_recovery_position_error_m=0.0476\n"
+            "perturbed_recovery_yaw_error_deg=1.850\n",
             encoding="utf-8")
         assert validate_final_project_evidence(final_evidence)[0]
 
