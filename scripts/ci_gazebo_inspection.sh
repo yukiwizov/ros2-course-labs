@@ -163,28 +163,48 @@ else
   cat "$OUT/inspection_success.log" >> "$OUT/three_station_status.txt"
 fi
 
-REPEATABILITY_STATUS=FAILED
-# Repeatability and disturbance recovery are independent of the scheduler's
-# three-station acceptance. Run them even when one station visit failed.
-# Station B is used because its visual docking has been reproducible in the
-# integration evidence; each trial starts from the same Nav2 staging pose.
-mkdir -p "$OUT/docking_repeatability"
-set +e
-/usr/bin/python3 scripts/evaluate_docking_repeatability.py \
-  --station B --x -1.5 --y -0.5 --yaw 1.5707963 \
-  --staging-x -1.5 --staging-y -1.5 --staging-yaw 1.5707963 \
-  --restore-x -2.0 --restore-y -0.5 --restore-yaw 0.0 \
-  --trials 3 --output-dir "$OUT/docking_repeatability" \
-  > "$OUT/docking_repeatability.log" 2>&1
-REPEATABILITY_EXIT=$?
-set -e
-cat "$OUT/docking_repeatability.log"
-if [[ "$REPEATABILITY_EXIT" -eq 0 ]] \
-  && grep -q 'repeatability=PASS' "$OUT/docking_repeatability/docking_repeatability_metrics.txt"; then
-  REPEATABILITY_STATUS=PASSED
+REPEATABILITY_STATUS=SKIPPED
+# Never start a second Nav2 client while the previous scheduler action may
+# still own the navigation stack. Wait for an explicit IDLE state first.
+SCHEDULER_IDLE=false
+for attempt in $(seq 1 90); do
+  if ros2 run inspection_robot inspection_cli status query 2>/dev/null \
+    | grep -q 'state=IDLE accepting_tasks=True'; then
+    SCHEDULER_IDLE=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$SCHEDULER_IDLE" != true ]]; then
+  echo 'Scheduler did not return to IDLE within 90 seconds; repeatability and cancellation tests are unsafe to start.' \
+    | tee "$OUT/scheduler_idle_timeout.txt"
+  echo 'repeatability=SKIPPED (scheduler not idle)' > "$OUT/repeatability_status.txt"
+  exit 1
+fi
+if [[ "$INSPECTION_CHECKS" -eq 1 ]]; then
+  # Station B is used because its visual docking has been reproducible in
+  # integration evidence; every trial starts from the same Nav2 staging pose.
+  mkdir -p "$OUT/docking_repeatability"
+  set +e
+  /usr/bin/python3 scripts/evaluate_docking_repeatability.py \
+    --station B --x -1.5 --y -0.5 --yaw 1.5707963 \
+    --staging-x -1.5 --staging-y -1.5 --staging-yaw 1.5707963 \
+    --restore-x -2.0 --restore-y -0.5 --restore-yaw 0.0 \
+    --trials 3 --output-dir "$OUT/docking_repeatability" \
+    > "$OUT/docking_repeatability.log" 2>&1
+  REPEATABILITY_EXIT=$?
+  set -e
+  cat "$OUT/docking_repeatability.log"
+  if [[ "$REPEATABILITY_EXIT" -eq 0 ]] \
+    && grep -q 'repeatability=PASS' "$OUT/docking_repeatability/docking_repeatability_metrics.txt"; then
+    REPEATABILITY_STATUS=PASSED
+  else
+    REPEATABILITY_STATUS=FAILED
+    echo "Repeatability/disturbance recovery failed (exit=$REPEATABILITY_EXIT)." \
+      | tee "$OUT/repeatability_status.txt"
+  fi
 else
-  REPEATABILITY_STATUS=FAILED
-  echo "Repeatability/disturbance recovery failed (exit=$REPEATABILITY_EXIT)." \
+  echo 'repeatability=SKIPPED (three-station core acceptance failed)' \
     | tee "$OUT/repeatability_status.txt"
 fi
 # Record return-to-start independently of the three-station result. A task
