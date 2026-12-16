@@ -233,6 +233,13 @@ class RepeatabilityRunner(Node):
 
         self.perturb_robot()
         self.capture_image('perturbation_before.png')
+        # Re-establish a clean, repeatable approach after the disturbance.
+        # A direct goal to the docking pose can leave Nav2 at the edge of the
+        # visual servo capture basin; the scheduler's normal workflow also
+        # approaches stations from a staging corridor.
+        self.navigate(
+            args.staging_x, args.staging_y, args.staging_yaw,
+            'staging-after-perturbation')
         self.navigate(args.x, args.y, args.yaw, 'after-perturbation')
         self.capture_image('perturbation_at_predock.png')
         response, recovery_attempts_used, recovery_failures = self.dock_with_recovery(
