@@ -5,7 +5,7 @@
 - 姓名：ykkkk（提交前核对）
 - 学号：23333（提交前核对）
 - 实验日期：2026-12-10（GitHub Actions 仿真验证日期；提交前核对）
-- 当前验收门槛：核心必做稳定性待确认；选做精对准尚未通过（重复停靠与挪偏恢复未完成）
+- 当前验收门槛：核心必做已通过（CI run `49700502762`）；选做精对准仍未通过（重复停靠三轮和挪偏恢复尚无完整证据）
 - 环境：Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle Pi / Gazebo Classic / Nav2
 - 工作空间：`~/final_ws`
 - 地图：仓库内 `final_ws/maps/course_map.yaml` 与 `course_map.pgm.gz.b64`（本地复现时可替换为课程实测地图）
@@ -168,7 +168,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 - 轮廓面积占整幅图像面积的比例；
 - 最小外接矩形相对图像水平线的角度。
 
-采用 TurtleBot3 Waffle Pi RGB 相机模型。启动后应检查 `/camera/image_raw` 话题确实存在且持续发布图像。CI run `49607408983` 的一次采样窗口内，话题平均速率约 8.7 Hz（采样结果约 7.7–9.6 Hz，存在最高约 0.61 s 的帧间隔）；本次 A/B/C 均出现过黄色标记检测结果。图像话题存在不等于停靠控制已收敛。
+采用 TurtleBot3 Waffle Pi RGB 相机模型。CI run `49700502762` 的相机话题平均约 18.2 Hz，采样窗口测得最大帧间隔约 0.344 s；A/B/C 均检测到黄色标记。图像话题存在不等于停靠控制已收敛。
 
 ### 5.3 P 控制与停止条件
 
@@ -220,46 +220,46 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 | 测试项目 | 预期结果 | 实际结果 |
 |---|---|---|
-| ROS 2 colcon 构建 | 两个功能包构建成功 | **通过**（提交 `d275cfe4` 的 run `49607408696`；`inspection_interfaces` 与 `inspection_robot` 均完成构建） |
+| ROS 2 colcon 构建 | 两个功能包构建成功 | **通过**（提交 `6f138e55` 的 run `49700502762`，`inspection_interfaces` 与 `inspection_robot` 均构建成功） |
 | 接口生成 | Inspection Action、RobotStatus、DockStation 构建生成 | **通过**（同一 ROS 2 Humble build） |
-| 相机话题 | `/camera/image_raw` 持续发布 sensor_msgs/Image | **通过但有抖动**（run `49607408983` 采样平均约 8.7 Hz，最大帧间隔约 0.61 s） |
-| 黄色标记检测 | 相机画面中识别到黄色矩形标记 | **通过**（A/B/C 的停靠流程均检测到标记） |
-| 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | **部分通过**（A、C 各经一次恢复重试后停靠成功；B 停靠超时后跳过，最后误差 lateral=0.1182、angle=5.10°） |
-| 检查顺序 | DockStation 成功后才调用 /inspection/perform | **部分通过**（A、C 停靠成功后执行 LaserScan 检查；B 停靠失败后跳过检查） |
-| 三工位巡检 | Nav2 到达三个预停靠位姿并完成视觉停靠 | **未通过**（A、C 完成检查，B 停靠失败，Action 汇总为 1 个 issue） |
-| 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（B 站第一轮重复停靠即超时，最后 lateral=0.0594、angle=2.55°；未完成三轮统计） |
-| 挪偏恢复 | 人为挪偏后重新收敛到相同停靠位置 | **未完成**（重复性脚本在第一轮停靠失败后退出，扰动恢复阶段未执行） |
-| LaserScan 检查 | 每个已对准工位返回检查结果 | **部分通过**（A：326 个有效采样、最近障碍 0.149 m；C：328 个有效采样、最近障碍 0.299 m；B 未执行检查） |
-| Feedback / Result | 客户端收到每站进度和最终汇总 | **通过**（客户端收到 A/B/C 状态反馈及最终 2 个工位检查成功、1 个工位停靠失败的汇总） |
-| 返回起点 | 所有工位处理后回到开始时 AMCL 位姿 | **通过**（日志记录 `RETURNING -> IDLE`，调度器恢复接单） |
-| 并发请求与取消 | 第二个任务被拒绝；取消时底盘停止并回到 IDLE | **通过**（第二个任务被拒绝；外部取消停止当前任务；取消后 state=IDLE） |
-| 异常恢复 | 导航、相机或检查异常被记录，后续工位继续执行 | **部分通过**（A、C 在恢复重试后成功；B 失败后继续 C；取消和并发路径另有独立验证） |
+| 相机话题 | `/camera/image_raw` 持续发布 sensor_msgs/Image | **通过**（平均约 18.2 Hz，测得最大帧间隔约 0.344 s） |
+| 黄色标记检测 | 相机画面中识别到黄色矩形标记 | **通过**（A/B/C 三站均检测到） |
+| 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | **通过（含恢复重试）**（A 首次停靠成功；B、C 首次超时后各经一次原地重试成功） |
+| 检查顺序 | DockStation 成功后才调用 /inspection/perform | **通过**（A/B/C 均在停靠成功后执行 LaserScan 检查） |
+| 三工位巡检 | Nav2 到达三个预停靠位姿并完成视觉停靠 | **通过**（run `49700502762` Action result：`Completed 3 station(s); 0 issue(s). All checks passed.`） |
+| 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（run `49700502762` 独立 B 站测试第一轮停靠超时，最后 lateral=0.0894、angle=4.76°，未形成三轮位姿统计；提交 `a6ab3212` 已让测试脚本按调度器策略增加一次原地重试，等待新运行验证） |
+| 挪偏恢复 | 人为挪偏后重新收敛到相同停靠位置 | **未完成**（第一轮重复停靠失败导致后续试验未执行；新脚本会在每次停靠中先按调度器策略重试一次，但扰动恢复仍须取得实际通过证据） |
+| LaserScan 检查 | 每个已对准工位返回检查结果 | **通过**（A：319 个有效采样、最近障碍 0.168 m；B：328 个有效采样、0.284 m；C：329 个有效采样、0.294 m） |
+| Feedback / Result | 客户端收到每站进度和最终汇总 | **通过**（客户端收到 A/B/C 状态反馈，最终结果为 3 个工位成功、0 个 issue） |
+| 返回起点 | 所有工位处理后回到开始时 AMCL 位姿 | **通过**（日志记录 `RETURNING -> IDLE`，状态服务显示 `state=IDLE accepting_tasks=True`） |
+| 并发请求与取消 | 第二个任务被拒绝；取消时底盘停止并回到 IDLE | **通过**（第二个任务被拒绝；外部取消请求成功；取消后 `state=IDLE accepting_tasks=True`） |
+| 异常恢复 | 导航、相机或检查异常被记录，后续工位继续执行 | **通过（已测试路径）**（B、C 首次停靠失败后均经一次重试成功并继续巡检；并发和取消路径独立通过） |
 
 ### 8.1 状态序列日志
 
-以下为 CI run `49607408983`（提交 `d275cfe4`）
+以下为 CI run `49700502762`（提交 `6f138e55`）
 
 ```text
 IDLE -> DISABLED -> IDLE
-IDLE -> NAVIGATING (A) -> DOCKING -> RECOVERING -> DOCKING (success) -> INSPECTING
-INSPECTING -> NAVIGATING (B) -> DOCKING -> RECOVERING -> NAVIGATING (C)
-NAVIGATING -> DOCKING -> RECOVERING -> DOCKING (success) -> INSPECTING
+IDLE -> NAVIGATING (A) -> DOCKING -> INSPECTING
+INSPECTING -> NAVIGATING (B) -> DOCKING -> RECOVERING -> DOCKING (success) -> INSPECTING
+INSPECTING -> NAVIGATING (C) -> DOCKING -> RECOVERING -> DOCKING (success) -> INSPECTING
 INSPECTING -> RETURNING -> IDLE
 IDLE -> NAVIGATING (CancelA) -> IDLE (external cancel)
 ```
 
 ### 8.2 运行截图与证据文件
 
-CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49607408983>（页面的 Artifacts 区可下载 `final-project-inspection-gazebo-evidence`，Artifact ID `16912098943`）。
+CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49700502762>（页面的 Artifacts 区可下载 `final-project-inspection-gazebo-evidence`，Artifact ID `16955641095`）。
 
-该证据包包含 Gazebo 运行画面 `gazebo_scene.png`（若 GUI 可渲染）、Nav2 初始化规划图 `nav2_initialization_plan.png`、相机首帧 `camera_first_frame.png`，以及 A/B/C 停靠前后截图（本次共 11 张 PNG）。A、C 有成功帧，也保留了超时帧；B 站截图记录了未收敛姿态。证据包还包含地图、相机话题信息、Nav2 参数 YAML、调度日志和客户端结果。
+该证据包包含 Gazebo 场景截图 `gazebo_scene.png`、Nav2 初始化规划图 `nav2_initialization_plan.png`、相机首帧及 A/B/C 停靠前后截图。A/B/C 均有成功画面，保留了首次超时画面；重复性证据只有 B 站第一轮的 `trial_01_before.png`，没有三轮位姿 CSV 或挪偏恢复截图。证据包还包含地图、相机话题信息、Nav2 参数 YAML、调度日志和客户端结果。
 
-取消与并发证据见 `cancel_request.log`、`inspection_cancel_client.log`、`concurrent_rejection.log`、`status_after_cancel.txt` 和 `inspection_metrics.txt`。重复停靠在第一次 B 站试验时失败，因此没有可用的三次位姿对比；扰动恢复阶段未执行，不能补造对应截图。
+取消与并发证据见
 
 ## 九、结论
 
 项目代码将任务调度、Nav2 导航、视觉精对准、LaserScan 工位检查和命令行客户端分离。视觉停靠模块以黄色标记的图像误差为反馈，使用低速比例控制完成微调；调度节点通过停靠服务的成功响应约束工位检查的执行时机。
 
-CI run `49607408983`（提交 `d275cfe4`）中，ROS 2 Humble 构建通过；三站主流程中 A、C 经一次视觉停靠重试后完成 LaserScan 检查，B 站停靠超时并跳过检查，随后机器人成功返回初始位姿。A/C 的有效 LaserScan 采样数分别为 326 和 328。外部取消、并发目标拒绝和取消后调度器恢复 IDLE 均有日志证据。独立 B 站重复性脚本第一轮即失败（lateral=0.0594、angle=2.55°），没有完成三次位姿统计或扰动恢复，因此核心三工位验收与选做精对准验收目前均未通过。
+CI run `49700502762`
 
-日志表明此前失败存在稳定的控制抵消现象：横向误差项与航向误差项大小接近、方向相反，使合成角速度接近零，机器人停在阈值外。提交 `6f138e55` 增加了针对该零输出状态的脱困分支；该提交的 CI 结果尚待确认。
+日志表明原控制器的耦合角速度在横向/航向误差相互抵消时会陷入零输出；提交 `6f138e55` 增加了脱困分支。run `49700502762` 中 A/B/C 三站主流程均通过（B、C 各在一次恢复重试后成功），但重复性脚本没有使用调度器的重试流程，因第一次超时而提前终止。提交 `a6ab3212` 已调整重复性脚本：每次测试与扰动恢复均采用和 `scheduler.py` 一致的最多一次原地重试，并在 CSV 中保留失败尝试数和错误信息。该脚本修改仍需新 CI 实测，且三次重复停靠及扰动恢复证据尚未取得。
