@@ -252,7 +252,7 @@ IDLE -> NAVIGATING (CancelA) -> IDLE (external cancel)
 
 CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49700502762>（三站通过的一次运行）以及 <https://github.com/yukiwizov/ros2-course-labs/actions/runs/49702585609>（后续不稳定复测，Artifact ID `16957075481`）。
 
-run `49700502762` 的证据包包含 Gazebo 场景截图
+run `49700502762` 的证据包包含 Gazebo 场景截图 `gazebo_scene.png`、Nav2 初始化规划图、相机首帧和 A/B/C 停靠前后截图；run `49702585609` 另保留了 A 成功、B/C 超时以及重复性试验首轮图像。后者的控制日志记录了 B 站在 `lateral_escape` 与 `coupled` 之间频繁切换，横向误差停留在 0.039–0.053，未形成稳定收敛。
 
 取消与并发证据见 `cancel_request.log`、`inspection_cancel_client.log`、`concurrent_rejection.log`、`status_after_cancel.txt` 和 `inspection_metrics.txt`。重复性脚本第一轮未完成，因此当前没有三轮位姿 CSV，也没有扰动恢复日志。
 
@@ -260,6 +260,6 @@ run `49700502762` 的证据包包含 Gazebo 场景截图
 
 项目代码将任务调度、Nav2 导航、视觉精对准、LaserScan 工位检查和命令行客户端分离。视觉停靠模块以黄色标记的图像误差为反馈，使用低速比例控制完成微调；调度节点通过停靠服务的成功响应约束工位检查的执行时机。
 
-run `49700502762`（提交 `6f138e55`）中，
+run `49700502762`（提交 `6f138e55`）曾完成三站巡检，B/C 各经一次原地重试后成功；但 run `49702585609`（提交 `a6ab3212`）复测时 A 成功而 B/C 失败，说明视觉停靠跨运行稳定性仍未达到验收要求。
 
-日志表明原控制器的耦合角速度
+run `49702585609` 的日志表明，原脱困逻辑仍会在横向单轴与耦合控制之间切换，导致 B 站横向误差在约 0.039–0.053 间振荡；一次原地重试后最终误差为 lateral=0.0406、angle=3.03°，高于横向阈值 0.035。提交 `2b8af54e` 已改为带滞回的超差轴优先控制：所选轴回到容差内才释放优先级，两个角度误差均合格时不再继续转向。该版本尚待 Gazebo/Nav2 实测确认。
