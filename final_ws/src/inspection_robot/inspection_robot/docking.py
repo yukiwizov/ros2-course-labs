@@ -322,18 +322,18 @@ class VisualDockingNode(Node):
                     stable_count = 0
                     time.sleep(0.1)
                     continue
-                # Use the newest AMCL map->odom correction, paired with the
-                # odometry yaw from the same AMCL callback. Integrate high-rate
-                # odometry only since that paired sample. If AMCL temporarily
-                # stops updating, fall back to the docking-start anchor.
-                now = time.monotonic()
+                # The last AMCL pose and its paired odometry yaw form a valid
+                # map->odom anchor even when AMCL has stopped publishing because
+                # the robot is stationary. Never pair that old map yaw with the
+                # current odometry yaw: doing so discards all odometry motion
+                # since the AMCL sample and corrupts the heading estimate on
+                # repeated docking attempts. Continue integrating from the most
+                # recent paired sample until AMCL provides a newer one.
                 if (latest_amcl_yaw is not None
-                        and latest_amcl_time is not None
-                        and latest_amcl_odom_yaw is not None
-                        and now - latest_amcl_time <= 1.5):
+                        and latest_amcl_odom_yaw is not None):
                     yaw_reference = latest_amcl_yaw
                     yaw_odom_reference = latest_amcl_odom_yaw
-                    yaw_source = 'amcl+odom'
+                    yaw_source = 'latest_amcl_pair+odom'
                 else:
                     yaw_reference = map_yaw_anchor
                     yaw_odom_reference = odom_yaw_anchor
