@@ -285,10 +285,20 @@ class VisualDockingNode(Node):
             map_yaw_anchor = self._latest_amcl_yaw
             odom_yaw_anchor = self._latest_odom_yaw
             amcl_odom_yaw_anchor = self._latest_amcl_odom_yaw
+            amcl_time_anchor = self._latest_amcl_time
             amcl_anchor_age = (
-                None if self._latest_amcl_time is None
-                else time.monotonic() - self._latest_amcl_time
+                None if amcl_time_anchor is None
+                else time.monotonic() - amcl_time_anchor
             )
+        # Start from a genuinely paired map/odom sample. Subsequent AMCL
+        # corrections are blended into this continuous estimate rather than
+        # replacing it abruptly on a single localization update.
+        yaw_reference = map_yaw_anchor
+        yaw_odom_reference = (
+            amcl_odom_yaw_anchor
+            if amcl_odom_yaw_anchor is not None else odom_yaw_anchor
+        )
+        last_amcl_time_seen = amcl_time_anchor
         stable_count = 0
         iterations = 0
         control_axis = None
@@ -317,30 +327,43 @@ class VisualDockingNode(Node):
                     stable_count = 0
                     time.sleep(0.1)
                     continue
-                if map_yaw_anchor is None or odom_yaw_anchor is None or odom_yaw is None:
+                if (yaw_reference is None
+                        or yaw_odom_reference is None
+                        or odom_yaw is None):
                     self._publish_stop()
                     stable_count = 0
                     time.sleep(0.1)
                     continue
-                # The last AMCL pose and its paired odometry yaw form a valid
-                # map->odom anchor even when AMCL has stopped publishing because
-                # the robot is stationary. Never pair that old map yaw with the
-                # current odometry yaw: doing so discards all odometry motion
-                # since the AMCL sample and corrupts the heading estimate on
-                # repeated docking attempts. Continue integrating from the most
-                # recent paired sample until AMCL provides a newer one.
+                # Integrate odometry continuously from the last map-frame yaw
+                # anchor. AMCL can publish discrete map->odom corrections that
+                # jump several degrees in one frame; applying those corrections
+                # directly can switch the visual controller between axes and
+                # create a lateral limit cycle. Blend each new correction into
+                # the continuous estimate, with a per-update rate limit.
+                wrap_angle = lambda value: math.atan2(
+                    math.sin(value), math.cos(value))
+                current_yaw = yaw_reference + wrap_angle(
+                    odom_yaw - yaw_odom_reference)
+                amcl_step_deg = 0.0
                 if (latest_amcl_yaw is not None
-                        and latest_amcl_odom_yaw is not None):
-                    yaw_reference = latest_amcl_yaw
-                    yaw_odom_reference = latest_amcl_odom_yaw
-                    yaw_source = 'latest_amcl_pair+odom'
-                else:
-                    yaw_reference = map_yaw_anchor
-                    yaw_odom_reference = odom_yaw_anchor
-                    yaw_source = 'start_anchor+odom'
-                current_yaw = yaw_reference + math.atan2(
-                    math.sin(odom_yaw - yaw_odom_reference),
-                    math.cos(odom_yaw - yaw_odom_reference),
+                        and latest_amcl_odom_yaw is not None
+                        and latest_amcl_time is not None
+                        and latest_amcl_time != last_amcl_time_seen):
+                    amcl_based_yaw = latest_amcl_yaw + wrap_angle(
+                        odom_yaw - latest_amcl_odom_yaw)
+                    correction = wrap_angle(amcl_based_yaw - current_yaw)
+                    applied_correction = self._clamp(
+                        0.10 * correction, math.radians(0.35))
+                    current_yaw += applied_correction
+                    yaw_reference = current_yaw
+                    yaw_odom_reference = odom_yaw
+                    last_amcl_time_seen = latest_amcl_time
+                    amcl_step_deg = math.degrees(applied_correction)
+                yaw_source = (
+                    'filtered_amcl+odom'
+                    if latest_amcl_yaw is not None
+                    and latest_amcl_odom_yaw is not None
+                    else 'start_anchor+odom'
                 )
                 if obstacle < min_obstacle:
                     self._publish_stop()
@@ -420,7 +443,7 @@ class VisualDockingNode(Node):
                     f'heading_error_deg={angle_deg:.2f} control={control_axis if not aligned else "hold"} '
                     f'cmd_w={command.angular.z if not aligned else 0.0:.4f} '
                     f'odom_yaw={odom_yaw:.4f} yaw_source={yaw_source} '
-                    f'stable={stable_count}')
+                    f'amcl_step_deg={amcl_step_deg:.3f} stable={stable_count}')
                 if stable_count >= stable_required:
                     self._publish_stop()
                     response.success = True
