@@ -51,7 +51,7 @@ def build_archive(lab_key, student_id, name, output_dir, map_dir=None,
     evidence_root = Path(evidence_dir).expanduser().resolve() if evidence_dir else None
     evidence_folder = evidence_root / lab_key if evidence_root else None
     evidence_files = sorted(
-        (p for p in evidence_folder.glob("*") if p.is_file()),
+        (p for p in evidence_folder.rglob("*") if p.is_file()),
         key=lambda p: p.name,
     ) if evidence_folder and evidence_folder.is_dir() else []
     evidence_images = [
