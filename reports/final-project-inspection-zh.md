@@ -254,12 +254,12 @@ CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49700
 
 该证据包包含 Gazebo 场景截图 `gazebo_scene.png`、Nav2 初始化规划图 `nav2_initialization_plan.png`、相机首帧及 A/B/C 停靠前后截图。A/B/C 均有成功画面，保留了首次超时画面；重复性证据只有 B 站第一轮的 `trial_01_before.png`，没有三轮位姿 CSV 或挪偏恢复截图。证据包还包含地图、相机话题信息、Nav2 参数 YAML、调度日志和客户端结果。
 
-取消与并发证据见
+取消与并发证据见 `cancel_request.log`、`inspection_cancel_client.log`、`concurrent_rejection.log`、`status_after_cancel.txt` 和 `inspection_metrics.txt`。重复性脚本第一轮未完成，因此当前没有三轮位姿 CSV，也没有扰动恢复日志。
 
 ## 九、结论
 
 项目代码将任务调度、Nav2 导航、视觉精对准、LaserScan 工位检查和命令行客户端分离。视觉停靠模块以黄色标记的图像误差为反馈，使用低速比例控制完成微调；调度节点通过停靠服务的成功响应约束工位检查的执行时机。
 
-CI run `49700502762`
+CI run `49700502762`（提交 `6f138e55`）中，ROS 2 Humble 构建通过；三站巡检、检查服务调用顺序、返航、外部取消、并发拒绝和调度器恢复均通过。选做精对准的重复性与挪偏恢复尚未通过，不能将本项目整体标记为最终验收完成。
 
 日志表明原控制器的耦合角速度在横向/航向误差相互抵消时会陷入零输出；提交 `6f138e55` 增加了脱困分支。run `49700502762` 中 A/B/C 三站主流程均通过（B、C 各在一次恢复重试后成功），但重复性脚本没有使用调度器的重试流程，因第一次超时而提前终止。提交 `a6ab3212` 已调整重复性脚本：每次测试与扰动恢复均采用和 `scheduler.py` 一致的最多一次原地重试，并在 CSV 中保留失败尝试数和错误信息。该脚本修改仍需新 CI 实测，且三次重复停靠及扰动恢复证据尚未取得。
