@@ -56,7 +56,7 @@
 
 ## 4. 构建与运行
 
-完整命令见 [final_ws/README.md](../final_ws/README.md)。Nav2 使用 `scripts/prepare_nav2_docking_params.py` 从 TurtleBot3 默认 YAML 生成预停靠专用参数，将 `general_goal_checker` 容差设为 0.02 m / 0.03 rad。核心顺序：
+完整命令见 [final_ws/README.md](../final_ws/README.md)。Nav2 `general_goal_checker` 的位置/朝向容差与 CI 统一为 0.05 m / 0.05 rad。
 
 1. 使用项目 world 文件启动 Gazebo。
 2. 启动 Waffle Pi 的 robot_state_publisher 并生成机器人实体。
@@ -76,7 +76,7 @@
 - `scripts/ci_gazebo_inspection.sh`：集成运行入口，输出日志、地图、截图和指标到 `/tmp/inspection_evidence/`。
 - `scripts/smoke_test_inspection_cli.py`：验证工位参数格式、工位数量、坐标有限性和姿态四元数。
 
-**当前验证结果：** CI run `48592420837` 已在 Gazebo/Nav2 中完成 A/B/C 三站视觉停靠与 LaserScan 检查（有效采样数 323/331/325），并通过返回起点、外部取消、并发拒绝和取消后恢复 IDLE 测试。B/C 首次停靠超时后经一次恢复重试成功。独立重复性试验第一次 B 站停靠仍失败，扰动恢复阶段未执行；已将下一轮 staging 调整为 A 站预停靠位姿，正在验证重复性路线。CI 使用的地图 artifact 可能有保留期限；个人复现以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
+**当前验证结果：** 最新完成的 CI run `49607408983`（提交 `d275cfe4`）中 ROS 2 Humble 构建通过；三站主流程的 A、C 经一次视觉停靠重试后完成 LaserScan 检查，B 停靠失败并跳过检查，随后成功返回初始位姿。A/C 的有效 LaserScan 采样数分别为 326 和 328。外部取消、并发目标拒绝、取消后恢复 IDLE 均通过。独立 B 站重复性脚本第一轮即超时（lateral=0.0594、angle=2.55°），未完成三次重复统计，也未执行挪偏恢复，因此当前核心三站验收和选做精对准验收均未通过。针对零角速度抵消点的修复提交 `6f138e55` 正在进行新一轮 Gazebo/Nav2 验证。CI 证据包可从 [run 49607408983](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49607408983) 的 Artifacts 下载；个人复现以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
 
 ## 6. 15% 附加选做：工位精对准
 
@@ -89,7 +89,7 @@
 5. 人为挪偏后重新对准的过程与最终位姿；
 6. 证明 DockStation 成功后才调用工位检查服务的日志。
 
-重复性测试脚本为 `scripts/evaluate_docking_repeatability.py`，设计为输出三次停靠的 AMCL 位姿 CSV、偏差指标、扰动恢复结果和每次停靠前后的相机图像。默认阈值为最大位置离散 0.15 m、最大偏航差 10°。CI 已独立执行该测试，但当前第一次 B 站停靠仍未成功，因此没有三次位姿对比，也未执行扰动恢复；下一轮使用 A 站预停靠位姿作为 staging，复用主巡检已通过的 A→B 接近路径。上述材料必须实际采集；不得以代码存在或单次未验证的运行替代重复性验收。
+重复性测试脚本为 `scripts/evaluate_docking_repeatability.py`，设计为输出三次停靠的 AMCL 位姿 CSV、偏差指标、扰动恢复结果和每次停靠前后的相机图像。默认阈值为最大位置离散 0.15 m、最大偏航差 10°。CI run `49607408983` 已独立执行该测试，但 B 站第一轮停靠超时，最后横向误差 0.0594、角度误差 2.55°，因此没有三次位姿对比，也未执行扰动恢复。提交 `6f138e55` 新增了抵消失速脱困逻辑，等待新一轮 Gazebo/Nav2 实测。上述材料必须实际采集；不得以代码存在或单次未验证的运行替代重复性验收。
 
 ## 7. 提交包清单
 
