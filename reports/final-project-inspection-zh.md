@@ -5,7 +5,7 @@
 - 姓名：ykkkk（提交前核对）
 - 学号：23333（提交前核对）
 - 实验日期：2026-12-16（GitHub Actions 仿真验证日期；提交前核对）
-- 当前验收门槛：核心必做通过；选做精对准通过（GitHub Actions run `49712481853`，提交 `4677cec300d52bb02a2a89809f3f9a85827c713c`；完整日志、CSV 与截图见该 run 的 Artifact）
+- 验收记录：核心必做与选做精对准曾在 GitHub Actions run `49712481853`（提交 `4677cec`）完整通过；后续相同控制器代码的复测 run `49715051436` 因 Nav2 导航超时未完成三站流程，跨轮稳定性仍需复核。当前分支提交 `bc70c441` 的 `docking.py` 与通过版本使用相同 Git blob。
 - 环境：Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle Pi / Gazebo Classic / Nav2
 - 工作空间：`~/final_ws`
 - 地图：仓库内 `final_ws/maps/course_map.yaml` 与 `course_map.pgm.gz.b64`（本地复现时可替换为课程实测地图）
@@ -221,7 +221,7 @@ CSV：`docking_repeatability/docking_repeatability.csv`；指标：`docking_repe
 
 ## 八、测试与结果记录
 
-本轮集成验收在 GitHub Actions 的 Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic / Nav2 环境完成。工作流 run：[`49712481853`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49712481853)，对应提交 `4677cec300d52bb02a2a89809f3f9a85827c713c`。工作流结论为 `success`，ROS 2 包构建、三工位巡检、重复性测试、扰动恢复、取消与并发测试、证据归档步骤全部完成。
+已有一轮完整集成验收在 GitHub Actions 的 Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic / Nav2 环境通过：run：[`49712481853`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49712481853)，对应提交 `4677cec300d52bb02a2a89809f3f9a85827c713c`。该轮工作流结论为 `success`，ROS 2 包构建、三工位巡检、重复性测试、扰动恢复、取消与并发测试、证据归档步骤全部完成。需要区分：这是一次完整通过的 CI 仿真记录，不代表后续每次 CI 复测都稳定通过。
 
 | 测试项目 | 实际结果 | 结论 |
 |---|---|---|
@@ -284,12 +284,12 @@ Artifact ID：`16961276005`；文件名：`final-project-inspection-gazebo-evide
 
 ### 8.5 验收边界与复现说明
 
-本轮通过的是 GitHub Actions 内的 Gazebo/Nav2 仿真集成验收，不等同于在个人 Ubuntu 实机或真实 TurtleBot3 硬件上的现场测试。地图文件结构预检通过，但地图质量仍建议在 RViz 中人工复核；相机采样中存在偶发较长帧间隔，后续可在目标运行环境继续观察。报告不将仿真结果表述为真实硬件测试结果。
+通过的 run `49712481853` 是 GitHub Actions 内的 Gazebo/Nav2 仿真，不等同于个人 Ubuntu 实机或真实 TurtleBot3 硬件测试。跨轮复测需单独说明：后续 run `49715051436` 使用与通过版本相同的 `docking.py` 文件内容（当前分支提交 `bc70c441` 也保留该文件内容），但主流程在 A 站完成检查后，前往 B 站的 Nav2 goal 超时；重复性脚本在首轮 staging 导航阶段以状态 6 中止，未形成新的重复性数据。该轮相机话题实测平均约 6.4 Hz、最大帧间隔约 0.551 s，而通过轮约 15.59 Hz、最大帧间隔约 0.429 s；Nav2 日志还出现 transform 时间戳丢弃和 controller progress 失败。现有证据支持“至少一轮完整通过”，但不足以宣称整个 Gazebo/Nav2 工作流跨轮稳定。地图质量仍建议在 RViz 中人工复核；报告不将仿真结果表述为真实硬件测试结果。
 
 ## 九、结论
 
-本项目实现了由 ROS 2 Action 驱动的三工位自主巡检闭环，包含 Nav2 导航、黄色视觉标记精对准、独立 LaserScan 检查、任务 feedback/result、状态服务、取消、并发拒绝和返航。最新提交 `4677cec` 的 Gazebo/Nav2 集成验收 run `49712481853` 已通过：A/B/C 三站全部成功，0 issue 并返回起点；B 工位重复停靠 3/3 成功，模拟扰动恢复成功；外部取消和并发拒绝测试通过。
+本项目实现了由 ROS 2 Action 驱动的三工位自主巡检闭环，包含 Nav2 导航、黄色视觉标记精对准、独立 LaserScan 检查、任务 feedback/result、状态服务、取消、并发拒绝和返航。完整通过记录 run `49712481853`（提交 `4677cec`）显示：A/B/C 三站全部成功，0 issue 并返回起点；B 工位重复停靠 3/3 成功，模拟扰动恢复成功；外部取消和并发拒绝测试通过。当前分支 `bc70c441` 的停靠控制器文件与该通过版本相同，但后续复测 run `49715051436` 因 Nav2 导航超时未完整复现主流程，因此本文不把单次通过扩展为跨轮稳定性结论。
 
 选做精对准数据满足项目设定的重复性标准：最大位置离散度 0.0640 m（阈值 0.150 m），最大航向离散度 4.095°（阈值 10°），扰动恢复位置误差 0.0476 m、航向误差 1.850°。所有四次停靠均一次成功。
 
-因此，基于本轮自动化仿真证据，核心必做与选做精对准验收均通过。仍需如实说明：CI 仿真不替代个人 Ubuntu 环境或真实机器人硬件验收；地图质量建议在 RViz 中人工复核；提交前需核对姓名、学号与课程提交格式。
+因此，现有自动化仿真证据中包含一轮核心必做与选做精对准全部通过的完整记录；但后续 Nav2 复测未能完成，跨轮稳定性仍待确认。CI 仿真不替代个人 Ubuntu 环境或真实机器人硬件验收；地图质量建议在 RViz 中人工复核；提交前需核对姓名、学号与课程提交格式。
