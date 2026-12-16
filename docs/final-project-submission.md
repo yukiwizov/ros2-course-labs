@@ -76,7 +76,7 @@
 - `scripts/ci_gazebo_inspection.sh`：集成运行入口，输出日志、地图、截图和指标到 `/tmp/inspection_evidence/`。
 - `scripts/smoke_test_inspection_cli.py`：验证工位参数格式、工位数量、坐标有限性和姿态四元数。
 
-**当前验证结果：** 最新完成的 CI run `49607408983`（提交 `d275cfe4`）中 ROS 2 Humble 构建通过；三站主流程的 A、C 经一次视觉停靠重试后完成 LaserScan 检查，B 停靠失败并跳过检查，随后成功返回初始位姿。A/C 的有效 LaserScan 采样数分别为 326 和 328。外部取消、并发目标拒绝、取消后恢复 IDLE 均通过。独立 B 站重复性脚本第一轮即超时（lateral=0.0594、angle=2.55°），未完成三次重复统计，也未执行挪偏恢复，因此当前核心三站验收和选做精对准验收均未通过。针对零角速度抵消点的修复提交 `6f138e55` 正在进行新一轮 Gazebo/Nav2 验证。CI 证据包可从 [run 49607408983](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49607408983) 的 Artifacts 下载；个人复现以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
+**当前验证结果：** CI run `49700502762`（提交 `6f138e55`）已在 Gazebo/Nav2 中完成 A/B/C 三站任务，Action result 为 `Completed 3 station(s); 0 issue(s). All checks passed.` A/B/C 的 LaserScan 有效采样数为 319/328/329；B、C 首次视觉停靠超时后各经一次恢复重试成功。机器人成功返回初始位姿，外部取消、并发目标拒绝和取消后恢复 IDLE 均通过。独立重复性测试第一轮 B 站停靠超时（lateral=0.0894、angle=4.76°），所以没有完成三轮位姿统计，也没有执行挪偏恢复。提交 `a6ab3212` 已让重复性脚本按生产调度器策略增加一次原地重试，并记录失败尝试；修订后的重复性/挪偏恢复验证仍等待新 CI 结果。CI 证据包可从 [run 49700502762](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49700502762) 的 Artifacts 下载；个人复现以课程电脑上的真实 `~/lab3_ws/map.yaml` 为准。
 
 ## 6. 15% 附加选做：工位精对准
 
@@ -89,7 +89,7 @@
 5. 人为挪偏后重新对准的过程与最终位姿；
 6. 证明 DockStation 成功后才调用工位检查服务的日志。
 
-重复性测试脚本为 `scripts/evaluate_docking_repeatability.py`，设计为输出三次停靠的 AMCL 位姿 CSV、偏差指标、扰动恢复结果和每次停靠前后的相机图像。默认阈值为最大位置离散 0.15 m、最大偏航差 10°。CI run `49607408983` 已独立执行该测试，但 B 站第一轮停靠超时，最后横向误差 0.0594、角度误差 2.55°，因此没有三次位姿对比，也未执行扰动恢复。提交 `6f138e55` 新增了抵消失速脱困逻辑，等待新一轮 Gazebo/Nav2 实测。上述材料必须实际采集；不得以代码存在或单次未验证的运行替代重复性验收。
+重复性测试脚本为 `scripts/evaluate_docking_repeatability.py`，输出三次停靠的 AMCL 位姿 CSV、偏差指标、扰动恢复结果和停靠前后相机图像。默认阈值为最大位置离散 0.15 m、最大偏航差 10°。提交 `a6ab3212` 将每次停靠的失败处理调整为最多一次原地重试，与生产调度器 `recovery_attempts=1` 保持一致；CSV 会记录成功所需尝试次数、失败尝试数和失败信息。该版本尚未获得 Gazebo/Nav2 重复性实测结果，三次位置对比和扰动恢复仍须实际通过，不能以主流程三站成功替代。
 
 ## 7. 提交包清单
 
