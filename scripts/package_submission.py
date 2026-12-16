@@ -81,7 +81,7 @@ def validate_final_project_evidence(evidence_folder):
         evidence_folder / "docking_repeatability" / "docking_repeatability_metrics.txt",
         evidence_folder / "docking_repeatability.log",
     )
-    repeatability_text = "\\n".join(
+    repeatability_text = "\n".join(
         item.read_text(encoding="utf-8", errors="replace")
         for item in repeatability_candidates if item.is_file()
     )
