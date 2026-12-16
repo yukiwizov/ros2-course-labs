@@ -59,6 +59,10 @@ class VisualDockingNode(Node):
         self._latest_image_time = None
         self._latest_amcl_yaw = None
         self._latest_amcl_time = None
+        # Pair each AMCL map-frame yaw with the odometry yaw observed at the
+        # same callback. This lets visual docking track map->odom corrections
+        # without losing the smooth, high-rate relative odometry signal.
+        self._latest_amcl_odom_yaw = None
         self._latest_odom_yaw = None
         self._latest_odom_time = None
         self._image_count = 0
@@ -107,6 +111,7 @@ class VisualDockingNode(Node):
         with self._lock:
             self._latest_amcl_yaw = yaw
             self._latest_amcl_time = time.monotonic()
+            self._latest_amcl_odom_yaw = self._latest_odom_yaw
 
     def _odom_callback(self, message):
         q = message.pose.pose.orientation
@@ -279,12 +284,20 @@ class VisualDockingNode(Node):
         with self._lock:
             map_yaw_anchor = self._latest_amcl_yaw
             odom_yaw_anchor = self._latest_odom_yaw
+            amcl_odom_yaw_anchor = self._latest_amcl_odom_yaw
+            amcl_anchor_age = (
+                None if self._latest_amcl_time is None
+                else time.monotonic() - self._latest_amcl_time
+            )
         stable_count = 0
         iterations = 0
         control_axis = None
         last_errors = (float('inf'), float('inf'), float('inf'))
         self.get_logger().info(
-            f'[DOCK] start station={station} target_yaw={target_yaw:.4f} rad')
+            f'[DOCK] start station={station} target_yaw={target_yaw:.4f} rad '
+            f'amcl_yaw={map_yaw_anchor if map_yaw_anchor is not None else float("nan"):.4f} '
+            f'odom_yaw={odom_yaw_anchor if odom_yaw_anchor is not None else float("nan"):.4f} '
+            f'amcl_age={amcl_anchor_age if amcl_anchor_age is not None else float("inf"):.3f}s')
         self._save_debug_frame(station, 'start')
         try:
             while time.monotonic() - started < timeout:
@@ -296,6 +309,9 @@ class VisualDockingNode(Node):
                     image_time = self._latest_image_time
                     obstacle = self._front_obstacle
                     odom_yaw = self._latest_odom_yaw
+                    latest_amcl_yaw = self._latest_amcl_yaw
+                    latest_amcl_time = self._latest_amcl_time
+                    latest_amcl_odom_yaw = self._latest_amcl_odom_yaw
                 if image_time is None or time.monotonic() - image_time > camera_timeout:
                     self._publish_stop()
                     stable_count = 0
@@ -306,12 +322,25 @@ class VisualDockingNode(Node):
                     stable_count = 0
                     time.sleep(0.1)
                     continue
-                # AMCL supplies the map-frame heading reference once at docking
-                # start; odometry supplies smooth relative yaw updates while the
-                # robot makes short visual-servo corrections.
-                current_yaw = map_yaw_anchor + math.atan2(
-                    math.sin(odom_yaw - odom_yaw_anchor),
-                    math.cos(odom_yaw - odom_yaw_anchor),
+                # Use the newest AMCL map->odom correction, paired with the
+                # odometry yaw from the same AMCL callback. Integrate high-rate
+                # odometry only since that paired sample. If AMCL temporarily
+                # stops updating, fall back to the docking-start anchor.
+                now = time.monotonic()
+                if (latest_amcl_yaw is not None
+                        and latest_amcl_time is not None
+                        and latest_amcl_odom_yaw is not None
+                        and now - latest_amcl_time <= 1.5):
+                    yaw_reference = latest_amcl_yaw
+                    yaw_odom_reference = latest_amcl_odom_yaw
+                    yaw_source = 'amcl+odom'
+                else:
+                    yaw_reference = map_yaw_anchor
+                    yaw_odom_reference = odom_yaw_anchor
+                    yaw_source = 'start_anchor+odom'
+                current_yaw = yaw_reference + math.atan2(
+                    math.sin(odom_yaw - yaw_odom_reference),
+                    math.cos(odom_yaw - yaw_odom_reference),
                 )
                 if obstacle < min_obstacle:
                     self._publish_stop()
@@ -390,7 +419,8 @@ class VisualDockingNode(Node):
                     f'lateral={lateral:.4f} area_error={area_error:.4f} '
                     f'heading_error_deg={angle_deg:.2f} control={control_axis if not aligned else "hold"} '
                     f'cmd_w={command.angular.z if not aligned else 0.0:.4f} '
-                    f'odom_yaw={odom_yaw:.4f} stable={stable_count}')
+                    f'odom_yaw={odom_yaw:.4f} yaw_source={yaw_source} '
+                    f'stable={stable_count}')
                 if stable_count >= stable_required:
                     self._publish_stop()
                     response.success = True
