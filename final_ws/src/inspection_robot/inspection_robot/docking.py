@@ -348,35 +348,37 @@ class VisualDockingNode(Node):
                     # The image-centering and map-heading terms can oppose
                     # each other. A weighted sum then creates a small limit
                     # cycle just outside one tolerance band. Select one axis
-                    # while it is out of tolerance, and retain that priority
-                    # until it has a clear margin inside its band (hysteresis).
+                    # while it is out of tolerance; retain that priority while
+                    # both axes are out, with hysteresis before transferring.
                     heading_term = kp_a * heading_error
                     lateral_term = -kp_x * lateral
                     heading_ratio = abs(angle_deg) / max(angle_tol, 1e-6)
                     lateral_ratio = abs(lateral) / max(lateral_tol, 1e-6)
 
-                    # Release the selected axis only after it is comfortably
-                    # inside tolerance. If the other axis becomes materially
-                    # worse while both are out of tolerance, transfer priority.
+                    # Once the selected axis re-enters its acceptance band,
+                    # release it so the remaining out-of-band axis can finish.
                     if priority_axis == 'lateral':
-                        if lateral_ratio <= 0.85:
+                        if lateral_ratio <= 1.0:
                             priority_axis = None
                         elif (heading_ratio > 1.15
                               and heading_ratio > lateral_ratio * 1.10):
                             priority_axis = 'heading'
                     elif priority_axis == 'heading':
-                        if heading_ratio <= 0.85:
+                        if heading_ratio <= 1.0:
                             priority_axis = None
                         elif (lateral_ratio > 1.15
                               and lateral_ratio > heading_ratio * 1.10):
                             priority_axis = 'lateral'
 
                     if priority_axis is None:
-                        if lateral_ratio > 1.0 or heading_ratio > 1.0:
-                            if lateral_ratio >= heading_ratio:
-                                priority_axis = 'lateral'
-                            else:
-                                priority_axis = 'heading'
+                        if lateral_ratio > 1.0 and heading_ratio <= 1.0:
+                            priority_axis = 'lateral'
+                        elif heading_ratio > 1.0 and lateral_ratio <= 1.0:
+                            priority_axis = 'heading'
+                        elif lateral_ratio > 1.0 and heading_ratio > 1.0:
+                            priority_axis = (
+                                'lateral' if lateral_ratio >= heading_ratio
+                                else 'heading')
 
                     if priority_axis == 'lateral':
                         angular = self._clamp(lateral_term, max_w)
@@ -385,9 +387,9 @@ class VisualDockingNode(Node):
                         angular = self._clamp(heading_term, max_w)
                         control_axis = 'heading_priority'
                     else:
-                        # Both angular errors are within their acceptance
-                        # bands. Do not rotate merely because the area error
-                        # still requires a small forward/backward correction.
+                        # Both angular errors are inside their acceptance
+                        # bands. Do not rotate merely because area error still
+                        # requires a small forward/backward correction.
                         angular = 0.0
                         control_axis = 'within_angular_tolerances'
                     command = Twist()
