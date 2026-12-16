@@ -224,7 +224,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 | 接口生成 | Inspection Action、RobotStatus、DockStation 构建生成 | **通过**（同一 ROS 2 Humble build） |
 | 相机话题 | `/camera/image_raw` 持续发布 sensor_msgs/Image | **通过但有抖动**（run `49607408983` 采样平均约 8.7 Hz，最大帧间隔约 0.61 s） |
 | 黄色标记检测 | 相机画面中识别到黄色矩形标记 | **通过**（A/B/C 的停靠流程均检测到标记） |
-| 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | **部分通过**（A、C 经一次恢复重试后停靠成功；B 两次尝试后仍超时，最后误差 lateral=0.1182、angle=5.10°） |
+| 偏差收敛 | lateral、area、angle 误差进入阈值并稳定 | **部分通过**（A、C 各经一次恢复重试后停靠成功；B 停靠超时后跳过，最后误差 lateral=0.1182、angle=5.10°） |
 | 检查顺序 | DockStation 成功后才调用 /inspection/perform | **部分通过**（A、C 停靠成功后执行 LaserScan 检查；B 停靠失败后跳过检查） |
 | 三工位巡检 | Nav2 到达三个预停靠位姿并完成视觉停靠 | **未通过**（A、C 完成检查，B 停靠失败，Action 汇总为 1 个 issue） |
 | 重复停靠 | 同一工位至少三次停靠位置基本一致 | **未通过**（B 站第一轮重复停靠即超时，最后 lateral=0.0594、angle=2.55°；未完成三轮统计） |
@@ -246,12 +246,13 @@ INSPECTING -> NAVIGATING (B) -> DOCKING -> RECOVERING -> NAVIGATING (C)
 NAVIGATING -> DOCKING -> RECOVERING -> DOCKING (success) -> INSPECTING
 INSPECTING -> RETURNING -> IDLE
 IDLE -> NAVIGATING (CancelA) -> IDLE (external cancel)
+```
 
 ### 8.2 运行截图与证据文件
 
 CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49607408983>（页面的 Artifacts 区可下载 `final-project-inspection-gazebo-evidence`，Artifact ID `16912098943`）。
 
-该证据包包含真实 Gazebo 运行画面
+该证据包包含 Gazebo 运行画面 `gazebo_scene.png`（若 GUI 可渲染）、Nav2 初始化规划图 `nav2_initialization_plan.png`、相机首帧 `camera_first_frame.png`，以及 A/B/C 停靠前后截图（本次共 11 张 PNG）。A、C 有成功帧，也保留了超时帧；B 站截图记录了未收敛姿态。证据包还包含地图、相机话题信息、Nav2 参数 YAML、调度日志和客户端结果。
 
 取消与并发证据见 `cancel_request.log`、`inspection_cancel_client.log`、`concurrent_rejection.log`、`status_after_cancel.txt` 和 `inspection_metrics.txt`。重复停靠在第一次 B 站试验时失败，因此没有可用的三次位姿对比；扰动恢复阶段未执行，不能补造对应截图。
 
@@ -259,6 +260,6 @@ CI 证据包：<https://github.com/yukiwizov/ros2-course-labs/actions/runs/49607
 
 项目代码将任务调度、Nav2 导航、视觉精对准、LaserScan 工位检查和命令行客户端分离。视觉停靠模块以黄色标记的图像误差为反馈，使用低速比例控制完成微调；调度节点通过停靠服务的成功响应约束工位检查的执行时机。
 
-CI run `49607408983`
+CI run `49607408983`（提交 `d275cfe4`）中，ROS 2 Humble 构建通过；三站主流程中 A、C 经一次视觉停靠重试后完成 LaserScan 检查，B 站停靠超时并跳过检查，随后机器人成功返回初始位姿。A/C 的有效 LaserScan 采样数分别为 326 和 328。外部取消、并发目标拒绝和取消后调度器恢复 IDLE 均有日志证据。独立 B 站重复性脚本第一轮即失败（lateral=0.0594、angle=2.55°），没有完成三次位姿统计或扰动恢复，因此核心三工位验收与选做精对准验收目前均未通过。
 
 日志表明此前失败存在稳定的控制抵消现象：横向误差项与航向误差项大小接近、方向相反，使合成角速度接近零，机器人停在阈值外。提交 `6f138e55` 增加了针对该零输出状态的脱困分支；该提交的 CI 结果尚待确认。
