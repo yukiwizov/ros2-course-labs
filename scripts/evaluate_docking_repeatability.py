@@ -137,7 +137,7 @@ class RepeatabilityRunner(Node):
             float(yaw_from_quaternion(pose.orientation)),
         )
 
-    def dock(self, station, target_yaw):
+    def dock(self, station, target_yaw, allow_failure=False):
         deadline = time.monotonic() + 10.0
         while not self.dock_client.wait_for_service(timeout_sec=0.25):
             if time.monotonic() >= deadline:
@@ -148,10 +148,25 @@ class RepeatabilityRunner(Node):
         response = self._wait_future(
             self.dock_client.call_async(request), 45.0,
             f'visual docking at {station}')
-        if not response.success:
+        if not response.success and not allow_failure:
             raise RuntimeError(
                 f'Visual docking failed at {station}: {response.message}')
         return response
+
+    def dock_with_recovery(self, station, target_yaw, recovery_attempts):
+        """Mirror scheduler.py: retry the docking service in-place after failure."""
+        failures = []
+        for attempt in range(recovery_attempts + 1):
+            response = self.dock(station, target_yaw, allow_failure=True)
+            if response.success:
+                return response, attempt + 1, failures
+            failures.append(response.message)
+            if attempt < recovery_attempts:
+                self.get_logger().warning(
+                    f'[REPEATABILITY] docking attempt {attempt + 1} failed at '
+                    f'{station}; retrying in-place as the scheduler does: '
+                    f'{response.message}')
+        return response, recovery_attempts + 1, failures
 
     def perturb_robot(self):
         # Deterministic low-speed disturbance: rotate in place, then creep forward.
@@ -184,7 +199,12 @@ class RepeatabilityRunner(Node):
         for trial in range(1, args.trials + 1):
             self.navigate(args.x, args.y, args.yaw, f'{args.station}-trial-{trial}')
             self.capture_image(f'trial_{trial:02d}_before.png')
-            response = self.dock(args.station, args.yaw)
+            response, attempts, failed_attempts = self.dock_with_recovery(
+                args.station, args.yaw, args.recovery_attempts)
+            if not response.success:
+                raise RuntimeError(
+                    f'Visual docking failed at {args.station} after {attempts} '
+                    f'attempt(s): {response.message}')
             self.capture_image(f'trial_{trial:02d}_after.png')
             x, y, yaw = self.capture_pose()
             row = {
@@ -198,6 +218,9 @@ class RepeatabilityRunner(Node):
                 'area_error': response.area_error,
                 'angle_error_deg': response.angle_error_deg,
                 'iterations': response.iterations,
+                'dock_attempts': attempts,
+                'failed_attempts': len(failed_attempts),
+                'failure_messages': ' | '.join(failed_attempts),
             }
             rows.append(row)
             reference_poses.append((x, y, yaw))
@@ -212,7 +235,12 @@ class RepeatabilityRunner(Node):
         self.capture_image('perturbation_before.png')
         self.navigate(args.x, args.y, args.yaw, 'after-perturbation')
         self.capture_image('perturbation_at_predock.png')
-        response = self.dock(args.station, args.yaw)
+        response, recovery_attempts_used, recovery_failures = self.dock_with_recovery(
+            args.station, args.yaw, args.recovery_attempts)
+        if not response.success:
+            raise RuntimeError(
+                f'Visual docking after perturbation failed at {args.station} '
+                f'after {recovery_attempts_used} attempt(s): {response.message}')
         self.capture_image('perturbation_after.png')
         x, y, yaw = self.capture_pose()
         rows.append({
@@ -226,6 +254,9 @@ class RepeatabilityRunner(Node):
             'area_error': response.area_error,
             'angle_error_deg': response.angle_error_deg,
             'iterations': response.iterations,
+            'dock_attempts': recovery_attempts_used,
+            'failed_attempts': len(recovery_failures),
+            'failure_messages': ' | '.join(recovery_failures),
         })
 
         csv_path = self.output_dir / 'docking_repeatability.csv'
@@ -288,12 +319,17 @@ def main():
     parser.add_argument('--restore-y', type=float, default=-0.5)
     parser.add_argument('--restore-yaw', type=float, default=0.0)
     parser.add_argument('--trials', type=int, default=3)
+    parser.add_argument(
+        '--recovery-attempts', type=int, default=1,
+        help='extra in-place docking retries per trial (matches scheduler.py)')
     parser.add_argument('--position-tolerance', type=float, default=0.15)
     parser.add_argument('--yaw-tolerance-deg', type=float, default=10.0)
     parser.add_argument('--output-dir', default='/tmp/inspection_evidence/docking_repeatability')
     args = parser.parse_args()
     if args.trials < 2:
         parser.error('--trials must be at least 2 for repeatability comparison')
+    if args.recovery_attempts < 0:
+        parser.error('--recovery-attempts must be non-negative')
 
     rclpy.init()
     node = RepeatabilityRunner(args.output_dir)
