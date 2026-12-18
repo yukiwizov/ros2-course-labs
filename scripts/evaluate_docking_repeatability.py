@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""Repeat visual docking and measure fresh post-docking AMCL map poses."""
+"""Repeat visual docking and measure map poses from AMCL + live odometry.
+
+AMCL may not publish a new pose for small visual-servo corrections because its
+motion update thresholds exceed the docking movements. The evaluator retains
+the latest AMCL map pose, derives map->odom from time-matched odometry, then
+composes that localization anchor with live odometry at docking completion.
+"""
 import argparse
 import csv
 import math
 import time
+from collections import deque
 from pathlib import Path
 
 import cv2
@@ -11,6 +18,7 @@ import rclpy
 from action_msgs.msg import GoalStatus
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PoseStamped, Twist
+from nav_msgs.msg import Odometry
 from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
 from rclpy.node import Node
@@ -47,8 +55,11 @@ class RepeatabilityRunner(Node):
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.bridge = CvBridge()
         self.latest_pose_message = None
+        self.latest_odom_message = None
+        self.odom_history = deque(maxlen=2000)
+        self.map_to_odom = None
         self.latest_image = None
-        self.last_dock_start_pose_stamp_ns = None
+        self.last_dock_start_odom_stamp_ns = None
         self.nav_client = ActionClient(
             self, NavigateToPose, '/navigate_to_pose')
         self.dock_client = self.create_client(
@@ -64,15 +75,72 @@ class RepeatabilityRunner(Node):
             PoseWithCovarianceStamped, '/amcl_pose',
             self._pose_callback, amcl_pose_qos)
         self.create_subscription(
-            Image, '/camera/image_raw', self._image_callback,
+            Odometry, '/odom', self._odom_callback,
+            qos_profile_sensor_data)
+        self.create_subscription(
+            Image, '/camera/image_raw',
             qos_profile_sensor_data)
 
     @staticmethod
     def _stamp_ns(stamp):
         return int(stamp.sec) * 1_000_000_000 + int(stamp.nanosec)
 
+    @staticmethod
+    def _wrap_angle(value):
+        return math.atan2(math.sin(value), math.cos(value))
+
     def _pose_callback(self, message):
         self.latest_pose_message = message
+        self._update_map_to_odom()
+
+    def _odom_callback(self, message):
+        self.latest_odom_message = message
+        self.odom_history.append(message)
+        self._update_map_to_odom()
+
+    def _update_map_to_odom(self):
+        """Derive map->odom from an AMCL pose and time-matched odometry pose."""
+        amcl = self.latest_pose_message
+        if amcl is None or not self.odom_history:
+            return
+        amcl_frame = (amcl.header.frame_id or '').lstrip('/')
+        if amcl_frame and amcl_frame != 'map':
+            return
+        amcl_stamp_ns = self._stamp_ns(amcl.header.stamp)
+        odom_message = min(
+            self.odom_history,
+            key=lambda item: abs(self._stamp_ns(item.header.stamp) - amcl_stamp_ns),
+        )
+        odom_frame = (odom_message.header.frame_id or '').lstrip('/')
+        if odom_frame and odom_frame != 'odom':
+            return
+        child_frame = odom_message.child_frame_id.lstrip('/')
+        if child_frame and child_frame not in ('base_footprint', 'base_link'):
+            return
+        odom_stamp_ns = self._stamp_ns(odom_message.header.stamp)
+        match_delta_s = abs(odom_stamp_ns - amcl_stamp_ns) / 1e9
+        if match_delta_s > 0.15:
+            return
+
+        map_pose = amcl.pose.pose
+        odom_pose = odom_message.pose.pose
+        map_yaw = yaw_from_quaternion(map_pose.orientation)
+        odom_yaw = yaw_from_quaternion(odom_pose.orientation)
+        transform_yaw = self._wrap_angle(map_yaw - odom_yaw)
+        cos_yaw = math.cos(transform_yaw)
+        sin_yaw = math.sin(transform_yaw)
+        rotated_odom_x = (
+            cos_yaw * odom_pose.position.x - sin_yaw * odom_pose.position.y)
+        rotated_odom_y = (
+            sin_yaw * odom_pose.position.x + cos_yaw * odom_pose.position.y)
+        self.map_to_odom = {
+            'x': float(map_pose.position.x - rotated_odom_x),
+            'y': float(map_pose.position.y - rotated_odom_y),
+            'yaw': float(transform_yaw),
+            'amcl_stamp_ns': amcl_stamp_ns,
+            'odom_stamp_ns': odom_stamp_ns,
+            'match_delta_s': match_delta_s,
+        }
 
     def _image_callback(self, message):
         try:
@@ -129,39 +197,55 @@ class RepeatabilityRunner(Node):
             raise RuntimeError(f'Could not write camera image: {path}')
         return path
 
-    def capture_pose(self, after_stamp_ns=None):
-        # AMCL publishes only after its configured motion thresholds are
-        # exceeded. A post-docking snapshot must be newer than the pose seen
-        # before the docking service, otherwise it is merely the pre-dock pose.
-        deadline = time.monotonic() + 10.0
-        message = self.latest_pose_message
+    def capture_pose(self, after_odom_stamp_ns=None):
+        """Return map pose from latest AMCL map->odom plus live odometry."""
+        deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
-            if message is not None:
-                stamp_ns = self._stamp_ns(message.header.stamp)
-                age_s = max(
-                    0.0,
-                    (self.get_clock().now().nanoseconds - stamp_ns) / 1e9,
+            odom = self.latest_odom_message
+            transform = self.map_to_odom
+            if odom is not None and transform is not None:
+                odom_stamp_ns = self._stamp_ns(odom.header.stamp)
+                now_ns = self.get_clock().now().nanoseconds
+                odom_age_s = max(0.0, (now_ns - odom_stamp_ns) / 1e9)
+                anchor_age_s = max(
+                    0.0, (now_ns - transform['amcl_stamp_ns']) / 1e9)
+                is_new = (
+                    after_odom_stamp_ns is None
+                    or odom_stamp_ns > after_odom_stamp_ns
                 )
-                is_new = after_stamp_ns is None or stamp_ns > after_stamp_ns
-                if is_new and age_s <= 2.0:
-                    pose = message.pose.pose
+                if is_new and odom_age_s <= 1.0 and anchor_age_s <= 10.0:
+                    odom_pose = odom.pose.pose
+                    cos_yaw = math.cos(transform['yaw'])
+                    sin_yaw = math.sin(transform['yaw'])
+                    map_x = (
+                        transform['x']
+                        + cos_yaw * odom_pose.position.x
+                        - sin_yaw * odom_pose.position.y
+                    )
+                    map_y = (
+                        transform['y']
+                        + sin_yaw * odom_pose.position.x
+                        + cos_yaw * odom_pose.position.y
+                    )
+                    map_yaw = self._wrap_angle(
+                        transform['yaw'] + yaw_from_quaternion(odom_pose.orientation))
                     return (
-                        float(pose.position.x),
-                        float(pose.position.y),
-                        float(yaw_from_quaternion(pose.orientation)),
-                        stamp_ns,
-                        age_s,
+                        float(map_x), float(map_y), float(map_yaw),
+                        odom_stamp_ns, odom_age_s,
+                        transform['amcl_stamp_ns'], anchor_age_s,
+                        transform['match_delta_s'],
                     )
             rclpy.spin_once(self, timeout_sec=0.1)
-            message = self.latest_pose_message
 
-        if message is None:
-            raise RuntimeError('No AMCL pose received on /amcl_pose.')
-        stamp_ns = self._stamp_ns(message.header.stamp)
+        if self.latest_odom_message is None:
+            raise RuntimeError('No /odom message received while measuring docking pose.')
+        if self.map_to_odom is None:
+            raise RuntimeError(
+                'Could not derive map->odom from a time-matched /amcl_pose and /odom pair.')
+        transform = self.map_to_odom
         raise RuntimeError(
-            'No fresh post-docking AMCL pose was published within 10 seconds '
-            f'(last pose age={(self.get_clock().now().nanoseconds - stamp_ns) / 1e9:.2f}s, '
-            f'pose stamp={stamp_ns}, required newer than {after_stamp_ns}).'
+            'No fresh post-docking odometry pose was available within 5 seconds '
+            f'(AMCL anchor age={(self.get_clock().now().nanoseconds - transform["amcl_stamp_ns"]) / 1e9:.2f}s).'
         )
 
     def dock(self, station, target_yaw, allow_failure=False):
@@ -169,16 +253,18 @@ class RepeatabilityRunner(Node):
         while not self.dock_client.wait_for_service(timeout_sec=0.25):
             if time.monotonic() >= deadline:
                 raise RuntimeError('Visual docking service /inspection/dock unavailable.')
-        # Save the localization timestamp immediately before docking. AMCL's
-        # stock motion thresholds may otherwise leave /amcl_pose unchanged
-        # while the visual servo makes small corrections.
+        # Save the current odometry stamp; capture_pose() will require a
+        # later sample and compose it with the latest AMCL-derived map->odom.
         pose_deadline = time.monotonic() + 5.0
-        while self.latest_pose_message is None and time.monotonic() < pose_deadline:
+        while (self.latest_odom_message is None or self.map_to_odom is None) and time.monotonic() < pose_deadline:
             rclpy.spin_once(self, timeout_sec=0.1)
-        if self.latest_pose_message is None:
-            raise RuntimeError('No AMCL pose received before visual docking.')
-        self.last_dock_start_pose_stamp_ns = self._stamp_ns(
-            self.latest_pose_message.header.stamp)
+        if self.latest_odom_message is None:
+            raise RuntimeError('No odometry received before visual docking.')
+        if self.map_to_odom is None:
+            raise RuntimeError(
+                'No time-matched AMCL/odometry localization anchor available before docking.')
+        self.last_dock_start_odom_stamp_ns = self._stamp_ns(
+            self.latest_odom_message.header.stamp)
 
         request = DockStation.Request()
         request.station_name = station
@@ -244,8 +330,11 @@ class RepeatabilityRunner(Node):
                     f'Visual docking failed at {args.station} after {attempts} '
                     f'attempt(s): {response.message}')
             self.capture_image(f'trial_{trial:02d}_after.png')
-            x, y, yaw, pose_stamp_ns, pose_age_s = self.capture_pose(
-                after_stamp_ns=self.last_dock_start_pose_stamp_ns)
+            (
+                x, y, yaw, odom_stamp_ns, odom_age_s,
+                amcl_anchor_stamp_ns, amcl_anchor_age_s, anchor_match_delta_s,
+            ) = self.capture_pose(
+                after_odom_stamp_ns=self.last_dock_start_odom_stamp_ns)
             row = {
                 'trial': trial,
                 'kind': 'repeat',
@@ -253,9 +342,12 @@ class RepeatabilityRunner(Node):
                 'x': x,
                 'y': y,
                 'yaw_rad': yaw,
-                'pose_source': 'fresh_amcl_pose_after_docking',
-                'pose_stamp_ns': pose_stamp_ns,
-                'pose_age_s': pose_age_s,
+                'pose_source': 'amcl_map_to_odom_plus_live_odom',
+                'odom_stamp_ns': odom_stamp_ns,
+                'odom_age_s': odom_age_s,
+                'amcl_anchor_stamp_ns': amcl_anchor_stamp_ns,
+                'amcl_anchor_age_s': amcl_anchor_age_s,
+                'anchor_match_delta_s': anchor_match_delta_s,
                 'lateral_error': response.lateral_error,
                 'area_error': response.area_error,
                 'angle_error_deg': response.angle_error_deg,
@@ -291,8 +383,11 @@ class RepeatabilityRunner(Node):
                 f'Visual docking after perturbation failed at {args.station} '
                 f'after {recovery_attempts_used} attempt(s): {response.message}')
         self.capture_image('perturbation_after.png')
-        x, y, yaw, pose_stamp_ns, pose_age_s = self.capture_pose(
-            after_stamp_ns=self.last_dock_start_pose_stamp_ns)
+        (
+            x, y, yaw, odom_stamp_ns, odom_age_s,
+            amcl_anchor_stamp_ns, amcl_anchor_age_s, anchor_match_delta_s,
+        ) = self.capture_pose(
+            after_odom_stamp_ns=self.last_dock_start_odom_stamp_ns)
         rows.append({
             'trial': args.trials + 1,
             'kind': 'perturbed_recovery',
@@ -300,9 +395,12 @@ class RepeatabilityRunner(Node):
             'x': x,
             'y': y,
             'yaw_rad': yaw,
-            'pose_source': 'fresh_amcl_pose_after_docking',
-            'pose_stamp_ns': pose_stamp_ns,
-            'pose_age_s': pose_age_s,
+            'pose_source': 'amcl_map_to_odom_plus_live_odom',
+            'odom_stamp_ns': odom_stamp_ns,
+            'odom_age_s': odom_age_s,
+            'amcl_anchor_stamp_ns': amcl_anchor_stamp_ns,
+            'amcl_anchor_age_s': amcl_anchor_age_s,
+            'anchor_match_delta_s': anchor_match_delta_s,
             'lateral_error': response.lateral_error,
             'area_error': response.area_error,
             'angle_error_deg': response.angle_error_deg,
@@ -351,8 +449,10 @@ class RepeatabilityRunner(Node):
             f'perturbed_recovery_yaw_error_deg={math.degrees(recovery_yaw_error):.3f}\n'
             f'position_tolerance_m={args.position_tolerance:.3f}\n'
             f'yaw_tolerance_deg={args.yaw_tolerance_deg:.2f}\n'
-            'pose_source=fresh_amcl_pose_after_docking\n'
-            'max_pose_age_s=2.000\n'
+            'pose_source=amcl_map_to_odom_plus_live_odom\n'
+            'max_odom_age_s=1.000\n'
+            'max_amcl_anchor_age_s=10.000\n'
+            'max_anchor_time_match_delta_s=0.150\n'
         )
         (self.output_dir / 'docking_repeatability_metrics.txt').write_text(
             metrics, encoding='utf-8')
