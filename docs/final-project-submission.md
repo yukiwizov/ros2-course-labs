@@ -76,9 +76,14 @@
 - `scripts/ci_gazebo_inspection.sh`：集成运行入口，输出日志、地图、截图和指标到 `/tmp/inspection_evidence/`。
 - `scripts/smoke_test_inspection_cli.py`：验证工位参数格式、工位数量、坐标有限性和姿态四元数。
 
-**当前验证结果（2026-12-16）：** 已有一轮完整通过的 Gazebo/Nav2 集成记录：[run `49712481853`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49712481853)，使用提交 `4677cec` 的控制器版本。A/B/C 三站全部完成检查并返航，Action result 为 `Completed 3 station(s); 0 issue(s). All checks passed.`；B 工位重复停靠 3/3 成功，最大位置离散度 0.0640 m、最大航向离散度 4.095°；模拟扰动恢复误差为 0.0476 m 和 1.850°；取消、并发拒绝和取消后恢复接单通过。证据 Artifact ID `16961276005`。
+**最终验证结果（2026-12-18）：** 最终提交 `c68468489b448178755fd88a87e7e68800cb59e6` 的三项自动化工作流均成功：
+- [Gazebo/Nav2 三站集成验收 run `50307849314`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50307849314)
+- [ROS 2 包构建 run `50307849408`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50307849408)
+- [静态检查与归档 smoke test run `50307849350`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50307849350)
 
-后续同一停靠控制器文件内容的复测 [run `49715051436`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49715051436) 未完成：A 站成功，前往 B 站时 Nav2 超时；重复性脚本在首轮 staging 导航阶段以状态 6 中止。该轮相机帧率约 6.4 Hz，最大帧间隔约 0.551 s，Nav2 日志出现 transform 时间戳丢弃和 controller progress 失败。当前分支的停靠控制器文件与通过版本相同，但跨轮工作流稳定性尚未证明。CI 结果是 Gazebo 仿真，不是个人 Ubuntu 实机或真实硬件测试。
+A/B/C 三站 LaserScan 有效样本分别为 325、330、329；任务结果为 `Completed 3 station(s); 0 issue(s). All checks passed.`，并成功返回起点。B 工位三次独立停靠全部成功，最大位置离散度 0.0304 m、最大航向离散度 0.870°；模拟扰动后恢复误差为 0.0071 m 和 0.505°。外部取消、并发拒绝、取消后恢复接单均通过。最终证据 Artifact ID `17232692826`，SHA-256 为 `73299b72adab155789916a519319ac10953a05e1340c11512b6df062121c1f08`。
+
+中间控制器实验版本曾出现视觉边界振荡和 A 站回归；最终提交恢复经过验证的耦合控制逻辑后，本轮完整仿真全部通过。CI 结果属于容器内 Gazebo/Nav2 仿真，不代表真实机器人硬件测试。地图结构校验通过，但视觉质量仍需在 RViz 中人工复核。
 
 ## 6. 15% 附加选做：工位精对准
 
@@ -91,7 +96,8 @@
 5. 人为挪偏后重新对准的过程与最终位姿；
 6. 证明 DockStation 成功后才调用工位检查服务的日志。
 
-重复性测试脚本为 `scripts/evaluate_docking_repeatability.py`；已有完整通过的 CI run 实测：B 工位三次停靠最大位置离散度 0.0640 m、最大航向离散度 4.095°；模拟扰动后恢复误差为 0.0476 m 与 1.850°。四次停靠均一次成功。原始 CSV、指标文本、过程日志和前后图像保存在 run `49712481853` 的 Artifact `16961276005` 中。
+重复性测试脚本为 `scripts/evaluate_docking_repeatability.py`；最终通过的 CI run `50307849314` 实测：B 工位三次停靠最大位置离散度 0.0304 m、最大航向离散度 0.870°；模拟扰动后恢复误差为 0.0071 m 与 0.505°。三次独立停靠和一次扰动恢复停靠全部一次成功。原始 CSV、指标文本、过程日志和前后图像保存在该 run 的 Artifact `17232692826` 中。
+
 ## 7. 提交包清单
 
 最终压缩包按“学号+姓名”命名，至少包含：
