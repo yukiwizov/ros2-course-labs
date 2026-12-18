@@ -414,43 +414,28 @@ class VisualDockingNode(Node):
                     if lateral_ratio > 1.0 and heading_ratio <= 1.0:
                         angular = self._clamp(lateral_term, max_w)
                         control_axis = 'lateral_only'
-                        latched_axis = 'lateral'
                     elif heading_ratio > 1.0 and lateral_ratio <= 1.0:
                         angular = self._clamp(heading_term, max_w)
                         control_axis = 'heading_only'
-                        latched_axis = 'heading'
                     elif heading_ratio > 1.0 and lateral_ratio > 1.0:
-                        # If one axis was selected while the other was in-band,
-                        # keep correcting that axis until it reaches its own
-                        # tolerance. Do not let the other error crossing its
-                        # boundary reverse the angular command every frame.
-                        if latched_axis == 'lateral':
-                            angular = self._clamp(lateral_term, max_w)
-                            control_axis = 'lateral_latched'
-                        elif latched_axis == 'heading':
-                            angular = self._clamp(heading_term, max_w)
-                            control_axis = 'heading_latched'
-                        else:
-                            angular = self._clamp(
-                                heading_term + lateral_term, max_w)
-                            control_axis = 'coupled'
-                            if abs(angular) < 0.01:
-                                # Avoid a false equilibrium when both errors are
-                                # out of band and their terms nearly cancel.
-                                if lateral_ratio >= heading_ratio:
-                                    latched_axis = 'lateral'
-                                    angular = self._clamp(lateral_term, max_w)
-                                    control_axis = 'lateral_escape_latched'
-                                else:
-                                    latched_axis = 'heading'
-                                    angular = self._clamp(heading_term, max_w)
-                                    control_axis = 'heading_escape_latched'
+                        angular = self._clamp(
+                            heading_term + lateral_term, max_w)
+                        control_axis = 'coupled'
+                        if abs(angular) < 0.01:
+                            # Avoid a false equilibrium when two out-of-band
+                            # errors cancel. Follow the larger normalized
+                            # tolerance violation until the coupled sum recovers.
+                            if lateral_ratio >= heading_ratio:
+                                angular = self._clamp(lateral_term, max_w)
+                                control_axis = 'lateral_escape'
+                            else:
+                                angular = self._clamp(heading_term, max_w)
+                                control_axis = 'heading_escape'
                     else:
                         # Both angular errors are within tolerance. Do not rotate
                         # just because area error still requires a linear motion.
                         angular = 0.0
                         control_axis = 'within_angular_tolerances'
-                        latched_axis = None
                     command = Twist()
                     command.linear.x = linear
                     command.angular.z = angular
