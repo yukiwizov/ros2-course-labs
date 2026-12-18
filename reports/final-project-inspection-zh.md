@@ -189,7 +189,7 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 | 最大航向离散度 | 2.439° | ≤ 10° | 通过 |
 | 扰动后恢复位置误差 | 0.0143 m | ≤ 0.150 m | 通过 |
 | 扰动后恢复航向误差 | 0.287° | ≤ 10° | 通过 |
-| 停靠尝试 | 3 次重复 + 1 次恢复均成功；第 1 次重复试验首轮超时后重试成功 | 最终均成功 | 通过 |
+| 停靠尝试 | 3 次重复 + 1 次恢复均成功；第 1 次重复试验首轮超时后按策略重试成功 | 允许受控重试；最终全部成功 | 通过 |
 
 CSV：`evidence/14-docking_repeatability.csv`；指标：`evidence/16-docking_repeatability_metrics.txt`；过程日志：`evidence/15-docking_repeatability.log`。每次停靠前后图像、扰动前后图像均包含在本轮 Artifact `17245094346` 中。
 
@@ -279,7 +279,7 @@ trial,kind,success,x,y,yaw_rad,pose_source,odom_stamp_ns,odom_age_s,amcl_anchor_
 
 ### 8.4 截图与证据归档
 
-最终证据包：[GitHub Actions Artifact `final-project-inspection-gazebo-evidence`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50338899640)。Artifact ID：`17245094346`，压缩文件约 10.3 MB，SHA-256：`61c70a3d650b98a926c0ffb8ae8553c568eaf7b45e2445dd67a56a7e5085ce8d`。包含 Gazebo 场景截图、A/B/C 停靠图、相机首帧、Nav2 初始化规划图、三站巡检日志、状态转移日志、停靠误差日志、重复性 CSV、扰动恢复图像、取消与并发日志、地图和 Nav2 参数。Artifact 可在 GitHub Actions 页面下载，保留至 2027-01-01（以 GitHub 页面显示为准）。
+最终证据包：[GitHub Actions Artifact `final-project-inspection-gazebo-evidence`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50338899640)。Artifact ID：`17245094346`，压缩文件约 10.8 MB，SHA-256：`61c70a3d650b98a926c0ffb8ae8553c568eaf7b45e2445dd67a56a7e5085ce8d`。包含 Gazebo 场景截图、A/B/C 停靠图、相机首帧、Nav2 初始化规划图、三站巡检日志、状态转移日志、停靠误差日志、重复性 CSV、扰动恢复图像、取消与并发日志、地图和 Nav2 参数。Artifact 可在 GitHub Actions 页面下载，保留至 2027-01-01（以 GitHub 页面显示为准）。
 
 ### 8.5 验收边界与复现说明
 
