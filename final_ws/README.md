@@ -279,8 +279,8 @@ then rerun the evaluator from the same pre-docking pose.
 The repository has an automated Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic /
 Nav2 verification record. The final revision passed the three-station inspection,
 visual docking, return-to-start, repeatability and perturbation-recovery checks in
-GitHub Actions run 50307849314; the independent ROS 2 build and static-check
-workflows also passed (runs 50307849408 and 50307849350). These are containerized
+GitHub Actions run 50338899640; the independent ROS 2 build and static-check
+workflows also passed (runs 50338899719 and 50338899814). These are containerized
 simulation results, not tests on a physical TurtleBot3. The map metadata and PGM
 structure are checked automatically, but visual map quality still needs a manual
 RViz review. For a local reproduction, calibrate the map-to-world transform and
