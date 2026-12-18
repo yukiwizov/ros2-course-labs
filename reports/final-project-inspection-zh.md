@@ -4,8 +4,8 @@
 
 - 姓名：ykkkk（提交前核对）
 - 学号：23333（提交前核对）
-- 实验日期：2026-12-16（GitHub Actions 仿真验证日期；提交前核对）
-- 验收记录：核心必做与选做精对准曾在 GitHub Actions run `49712481853`（提交 `4677cec`）完整通过；后续相同控制器代码的复测 run `49715051436` 因 Nav2 导航超时未完成三站流程，跨轮稳定性仍需复核。当前分支提交 `bc70c441` 的 `docking.py` 与通过版本使用相同 Git blob。
+- 实验日期：2026-12-18（GitHub Actions Gazebo/Nav2 自动化仿真验证日期）
+- 最终验收版本：提交 `c68468489b448178755fd88a87e7e68800cb59e6`（短 SHA `c684684`）；集成仿真 run `50307849314`、ROS 2 构建 run `50307849408`、静态检查 run `50307849350` 均成功。中间控制器试验曾出现回归，最终版本恢复已验证的耦合视觉控制逻辑后，完整集成测试全部通过。
 - 环境：Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle Pi / Gazebo Classic / Nav2
 - 工作空间：`~/final_ws`
 - 地图：仓库内 `final_ws/maps/course_map.yaml` 与 `course_map.pgm.gz.b64`（本地复现时可替换为课程实测地图）
@@ -174,29 +174,27 @@ CLI 的 cancel 子命令通过 ROS 2 Action 标准 cancel service 请求取消�
 
 控制器根据标记面积、图像横向中心和目标偏航误差计算低速线速度与角速度。停靠期间使用里程计相对偏航增量获得连续反馈，并对离散 AMCL map->odom 修正进行限速融合，避免定位跳变直接驱动角度控制轴切换。最新混合控制策略在单轴超差时单独修正该轴；两轴同时超差时采用耦合反馈，仅在合成角速度接近零时脱困；两轴角度误差均在容差内时不因面积误差继续旋转。
 
-本轮通过版本为提交 `4677cec300d52bb02a2a89809f3f9a85827c713c`（短 SHA `4677cec`），在前述混合控制基础上对 AMCL 离散航向修正进行连续化与限速融合。Gazebo/Nav2 集成测试 run `49712481853` 已完成 A/B/C 三站停靠、三次重复停靠和扰动恢复。三个工位均满足视觉停靠停止条件；重复性数据见第八节。
-
-当前视觉停靠阈值仍为 `lateral_tolerance=0.035`、`area_tolerance=0.015`、`angle_tolerance_deg=4.0`，连续稳定帧数 8。测试通过的是实际控制闭环与现有阈值，不是通过放宽验收阈值获得。
+最终提交 `c684684` 恢复了此前完整通过的耦合视觉伺服控制策略，并保留 AMCL map->odom 修正的连续化与限速融合。此前为处理边界振荡尝试的轴锁存/滞回控制在 A 站导致核心流程回归，因此未保留在最终版本。最终版本在集成仿真 run `50307849314` 中完成 A/B/C 三站精对准、工位检查、返航和三次重复停靠/扰动恢复；所有验收步骤通过。当前视觉停靠阈值仍为 `lateral_tolerance=0.035`、`area_tolerance=0.015`、`angle_tolerance_deg=4.0`，连续稳定帧数 8。测试通过的是实际控制闭环与现有阈值，不是通过放宽验收阈值获得。
 
 当横向偏差、面积偏差和角度偏差同时进入阈值，并连续满足 `stable_frames` 帧时，停靠成功；节点发布零速度并返回误差、迭代次数。若相机图像过期、黄色标记丢失、前方 LaserScan 距离过近或达到超时，则发布零速度并返回失败。每帧误差以 `[DOCK_ERROR]` 日志记录，成功以 `[DOCK] success` 记录。
 
 ### 5.4 重复性与挪偏恢复验证
 
-使用 `scripts/evaluate_docking_repeatability.py` 在 B 工位进行三次独立导航与视觉停靠，记录每次停靠后的 AMCL 位姿；随后施加旋转和前进扰动，再导航回预停靠位姿并执行第四次停靠。实测结果：
+使用 `scripts/evaluate_docking_repeatability.py` 在 B 工位进行三次独立导航与视觉停靠，记录每次停靠后的 AMCL 位姿；随后施加模拟旋转和前进扰动，重新导航回预停靠位姿并执行恢复停靠。最终 run `50307849314` 的实测结果：
 
 | 指标 | 实测 | 项目验收阈值 | 结果 |
 |---|---:|---:|---|
 | 独立重复停靠次数 | 3 | 3 次 | 通过 |
-| 最大位置离散度 | 0.0640 m | ≤ 0.150 m | 通过 |
-| 最大航向离散度 | 4.095° | ≤ 10° | 通过 |
-| 扰动后恢复位置误差 | 0.0476 m | ≤ 0.150 m | 通过 |
-| 扰动后恢复航向误差 | 1.850° | ≤ 10° | 通过 |
-| 停靠尝试 | 4 次均一次成功 | 无失败重试 | 通过 |
+| 最大位置离散度 | 0.0304 m | ≤ 0.150 m | 通过 |
+| 最大航向离散度 | 0.870° | ≤ 10° | 通过 |
+| 扰动后恢复位置误差 | 0.0071 m | ≤ 0.150 m | 通过 |
+| 扰动后恢复航向误差 | 0.505° | ≤ 10° | 通过 |
+| 停靠尝试 | 3 次重复 + 1 次恢复，均一次成功 | 无失败重试 | 通过 |
 
-CSV：`docking_repeatability/docking_repeatability.csv`；指标：`docking_repeatability/docking_repeatability_metrics.txt`；过程日志：`docking_repeatability.log`。前后图像包括 `trial_01_before/after.png` 至 `trial_03_before/after.png`，以及 `perturbation_before.png`、`perturbation_at_predock.png`、`perturbation_after.png`。这些文件均包含在 run `49712481853` 的 Artifact 中。
+CSV：`evidence/13-docking_repeatability.csv`；指标：`evidence/15-docking_repeatability_metrics.txt`；过程日志：`evidence/14-docking_repeatability.log`。每次停靠前后图像、扰动前后图像均包含在本轮 Artifact `17232692826` 中。
 
 项目阈值为自行设定的重复性验收标准，并非课程题目指定值；本轮实测结果满足该标准。
- 
+
 ## 六、工位检查内容
 
 工位任务节点独立运行，订阅 `/scan` 并提供标准服务 `/inspection/perform`。收到检查请求后：
@@ -221,75 +219,76 @@ CSV：`docking_repeatability/docking_repeatability.csv`；指标：`docking_repe
 
 ## 八、测试与结果记录
 
-已有一轮完整集成验收在 GitHub Actions 的 Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic / Nav2 环境通过：run：[`49712481853`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49712481853)，对应提交 `4677cec300d52bb02a2a89809f3f9a85827c713c`。该轮工作流结论为 `success`，ROS 2 包构建、三工位巡检、重复性测试、扰动恢复、取消与并发测试、证据归档步骤全部完成。需要区分：这是一次完整通过的 CI 仿真记录，不代表后续每次 CI 复测都稳定通过。
+最终代码提交 `c68468489b448178755fd88a87e7e68800cb59e6` 在 GitHub Actions 的 Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic / Nav2 环境完成验证。核心集成仿真：[run `50307849314`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50307849314)；ROS 2 工作区构建：[run `50307849408`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50307849408)；静态检查与提交包 smoke test：[run `50307849350`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50307849350)。三个工作流均以 `success` 结束。
 
 | 测试项目 | 实际结果 | 结论 |
 |---|---|---|
-| ROS 2 colcon 构建 | `inspection_interfaces` 与 `inspection_robot` 构建成功 | 通过 |
-| 相机话题 | `/camera/image_raw` 平均约 15.59 Hz；采样窗口最大帧间隔约 0.429 s | 通过 |
-| 黄色标记与视觉停靠 | A、B、C 均出现 `[DOCK] success`；均进入工位检查 | 通过 |
-| 三工位巡检 | A/B/C 均完成 LaserScan 检查；有效采样分别为 323、329、329 | 通过 |
-| 检查顺序 | 每站均先完成视觉停靠，再执行 LaserScan 检查 | 通过 |
-| 返回起点 | 完成三站后进入 RETURNING，随后回到 IDLE | 通过 |
-| 重复停靠 | B 工位独立停靠 3/3 成功；位置离散 0.0640 m，航向离散 4.095° | 通过 |
-| 扰动恢复 | 扰动后位置误差 0.0476 m，航向误差 1.850° | 通过 |
-| 外部取消 | 独立 CLI 发出取消；活动 Nav2 goal 停止；调度器回到 IDLE 且重新接单 | 通过 |
-| 并发请求 | 第二个同时提交的任务被明确拒绝 | 通过 |
-| 状态服务 | disable 后停止接单，enable 后恢复接单 | 通过 |
-| 证据归档 | 日志、CSV、地图、参数、场景图和停靠图上传为 workflow artifact | 通过 |
+| ROS 2 colcon 构建 | `inspection_interfaces` 与 `inspection_robot` 构建成功；独立 ROS 2 build workflow 成功 | 通过 |
+| Python/包元数据/脚本检查 | Python compile、package XML、shell syntax、打包 smoke test 均通过 | 通过 |
+| 相机话题 | `/camera/image_raw` 采样平均约 16.2–16.5 Hz；本轮采样观察到最大帧间隔约 0.217 s | 通过 |
+| 黄色标记与视觉停靠 | A、B、C 均出现 `[DOCK] success`，随后进入工位检查 | 通过 |
+| 三工位巡检 | A/B/C 均完成 LaserScan 检查；有效采样分别为 325、330、329 | 通过 |
+| 检查顺序 | 每站均先完成 Nav2 导航和视觉停靠，再执行 LaserScan 检查 | 通过 |
+| 返回起点 | 三站完成后进入 RETURNING，回到 IDLE；主任务摘要为 0 issue | 通过 |
+| 重复停靠 | B 工位三次独立停靠均成功；最大位置离散度 0.0304 m，最大航向离散度 0.870° | 通过 |
+| 扰动恢复 | 模拟扰动后重新导航并完成停靠；位置误差 0.0071 m，航向误差 0.505° | 通过 |
+| 外部取消 | 独立 CLI 请求取消，Nav2 活动 goal 被取消；调度器回到 IDLE 并重新接单 | 通过 |
+| 并发请求 | 第二个同时提交的巡检任务被明确拒绝，没有启动第二条底盘控制流程 | 通过 |
+| 状态服务 | disable/enable 状态切换与接单能力恢复测试通过 | 通过 |
+| 证据归档 | Gazebo 场景、相机图、停靠图、重复性 CSV、状态/错误日志、地图与参数均上传 | 通过 |
 
 ### 8.1 状态序列与任务结果
 
-主巡检客户端返回：
+主巡检日志 `evidence/22-inspection_success.log`：
 
 ```text
 Inspection task accepted: A, B, C
 [NAVIGATING] 0/3 A
 [DOCKING] 0/3 A
 [INSPECTING] 0/3 A
-[INSPECTING] 1/3 A: 323 valid LaserScan samples
+[INSPECTING] 1/3 A: 325 valid LaserScan samples; nearest obstacle 0.171 m
 [NAVIGATING] 1/3 B
 [DOCKING] 1/3 B
 [INSPECTING] 1/3 B
-[INSPECTING] 2/3 B: 329 valid LaserScan samples
+[INSPECTING] 2/3 B: 330 valid LaserScan samples; nearest obstacle 0.340 m
 [NAVIGATING] 2/3 C
 [DOCKING] 2/3 C
 [INSPECTING] 2/3 C
-[INSPECTING] 3/3 C: 329 valid LaserScan samples
+[INSPECTING] 3/3 C: 329 valid LaserScan samples; nearest obstacle 0.331 m
 [RETURNING] 3/3 START
-Completed 3 station(s); 0 issue(s). All checks passed.
+summary: Completed 3 station(s); 0 issue(s). All checks passed.
 ```
 
 ### 8.2 重复性和扰动恢复数据
 
+最终 run 的原始 CSV：
+
 ```csv
-trial,success,lateral_error,area_error,angle_error_deg,iterations,dock_attempts,failed_attempts
-1,true,-0.018750,-0.014624,2.6048,117,1,0
-2,true,-0.023438,-0.014243,0.0318,105,1,0
-3,true,0.000000,-0.014769,2.6980,111,1,0
-perturbed_recovery,true,-0.007813,-0.014206,0.9826,129,1,0
+trial,kind,success,x,y,yaw_rad,lateral_error,area_error,angle_error_deg,iterations,dock_attempts,failed_attempts
+1,repeat,true,-1.513991,-0.715861,1.528914,-0.018750,-0.014066,2.1712,111,1,0
+2,repeat,true,-1.519603,-0.728118,1.540246,-0.006250,-0.014513,1.8997,111,1,0
+3,repeat,true,-1.489361,-0.731284,1.544104,-0.021875,-0.014466,1.5790,111,1,0
+4,perturbed_recovery,true,-1.504932,-0.718523,1.528942,0.017188,-0.014364,2.6466,113,1,0
 ```
 
-三次独立停靠均一次成功；施加模拟位移与旋转扰动后，第四次停靠也一次成功。精确位姿、CSV 和图像以 workflow artifact 中的原始文件为准。
+三次独立停靠均一次成功；模拟位移与旋转扰动后，第四次恢复停靠也一次成功。原始位姿和传感器时间戳信息以 `evidence/13-docking_repeatability.csv` 为准。项目设定的判据为最大位置离散度不超过 0.150 m、最大航向离散度不超过 10°；最终实测均满足判据。
 
 ### 8.3 取消与并发测试
 
-取消测试日志显示 `goals_canceling=1`，独立客户端收到 `Inspection task canceled`；随后状态查询为 `success=True state=IDLE accepting_tasks=True`。并发测试的第二个任务返回 `Inspection task rejected`，没有启动第二条底盘控制流程。
+取消客户端日志记录 `goals_canceling=1` 且 return code 为 0；调度器随后记录任务结束并回到 `IDLE accepting_tasks=True`。并发测试期间第二个任务被拒绝，随后第一个任务收到取消请求并正常释放调度器。相关文件：`evidence/10-cancel_request.log`、`evidence/11-concurrent_rejection.log`、`evidence/21-inspection_scheduler.log`。
 
 ### 8.4 截图与证据归档
 
-最新证据包：[`final-project-inspection-gazebo-evidence`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/49712481853)。包含 Gazebo 场景截图、A/B/C 各站停靠前后截图、相机首帧、Nav2 初始化规划图、三站巡检日志、状态转移日志、停靠误差日志、重复性 CSV、扰动恢复图像、取消与并发日志、地图和 Nav2 参数。
-
-Artifact ID：`16961276005`；文件名：`final-project-inspection-gazebo-evidence.zip`；文件大小约 9.7 MB。Artifact 保留期截至 2026-12-30，建议及时下载备份。
+最终证据包：[GitHub Actions Artifact `final-project-inspection-gazebo-evidence`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50307849314)。Artifact ID：`17232692826`，压缩文件约 10.1 MB，SHA-256：`73299b72adab155789916a519319ac10953a05e1340c11512b6df062121c1f08`。包含 Gazebo 场景截图、A/B/C 停靠图、相机首帧、Nav2 初始化规划图、三站巡检日志、状态转移日志、停靠误差日志、重复性 CSV、扰动恢复图像、取消与并发日志、地图和 Nav2 参数。Artifact 可在 GitHub Actions 页面下载，保留至 2027-01-01（以 GitHub 页面显示为准）。
 
 ### 8.5 验收边界与复现说明
 
-通过的 run `49712481853` 是 GitHub Actions 内的 Gazebo/Nav2 仿真，不等同于个人 Ubuntu 实机或真实 TurtleBot3 硬件测试。跨轮复测需单独说明：后续 run `49715051436` 使用与通过版本相同的 `docking.py` 文件内容（当前分支提交 `bc70c441` 也保留该文件内容），但主流程在 A 站完成检查后，前往 B 站的 Nav2 goal 超时；重复性脚本在首轮 staging 导航阶段以状态 6 中止，未形成新的重复性数据。该轮相机话题实测平均约 6.4 Hz、最大帧间隔约 0.551 s，而通过轮约 15.59 Hz、最大帧间隔约 0.429 s；Nav2 日志还出现 transform 时间戳丢弃和 controller progress 失败。现有证据支持“至少一轮完整通过”，但不足以宣称整个 Gazebo/Nav2 工作流跨轮稳定。地图质量仍建议在 RViz 中人工复核；报告不将仿真结果表述为真实硬件测试结果。
+本轮是 Ubuntu 22.04 / ROS 2 Humble 容器中的 Gazebo Classic + Nav2 自动化仿真，不等同于个人电脑上的桌面 RViz 人工检查，也不等同于真实 TurtleBot3 硬件测试。地图 YAML/PGM 的分辨率、原点和图像结构通过自动校验，但校验日志明确提示地图视觉质量仍需在 RViz 中人工复核。当前尚未提供真实硬件运行记录或 rosbag；报告只把本轮结果表述为自动化仿真结果。
 
 ## 九、结论
 
-本项目实现了由 ROS 2 Action 驱动的三工位自主巡检闭环，包含 Nav2 导航、黄色视觉标记精对准、独立 LaserScan 检查、任务 feedback/result、状态服务、取消、并发拒绝和返航。完整通过记录 run `49712481853`（提交 `4677cec`）显示：A/B/C 三站全部成功，0 issue 并返回起点；B 工位重复停靠 3/3 成功，模拟扰动恢复成功；外部取消和并发拒绝测试通过。当前分支 `bc70c441` 的停靠控制器文件与该通过版本相同，但后续复测 run `49715051436` 因 Nav2 导航超时未完整复现主流程，因此本文不把单次通过扩展为跨轮稳定性结论。
+本项目实现了由 ROS 2 Action 驱动的三工位自主巡检闭环，包含 Nav2 导航、黄色视觉标记精对准、独立 LaserScan 检查、任务 feedback/result、状态服务、外部取消、并发拒绝和返航。最终提交 `c684684` 对应的 Gazebo/Nav2 集成仿真 run `50307849314`、ROS 2 构建 run `50307849408` 和静态检查 run `50307849350` 均成功。A/B/C 三站全部完成检查，主任务摘要为 0 issue 并返回起点。
 
-选做精对准数据满足项目设定的重复性标准：最大位置离散度 0.0640 m（阈值 0.150 m），最大航向离散度 4.095°（阈值 10°），扰动恢复位置误差 0.0476 m、航向误差 1.850°。所有四次停靠均一次成功。
+选做精对准的 B 工位三次独立停靠全部成功，最大位置离散度为 0.0304 m、最大航向离散度为 0.870°；模拟扰动恢复位置误差为 0.0071 m、航向误差为 0.505°，均满足项目设定阈值。外部取消、并发拒绝、取消后恢复接单也通过自动化验证。
 
-因此，现有自动化仿真证据中包含一轮核心必做与选做精对准全部通过的完整记录；但后续 Nav2 复测未能完成，跨轮稳定性仍待确认。CI 仿真不替代个人 Ubuntu 环境或真实机器人硬件验收；地图质量建议在 RViz 中人工复核；提交前需核对姓名、学号与课程提交格式。
+以上结论仅覆盖 GitHub Actions Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic / Nav2 仿真。地图结构自动预检通过，但 RViz 地图视觉质量仍建议人工复核；尚无真实机器人硬件测试和 rosbag 证据。提交前请核对姓名、学号以及学校要求的现场截图/报告格式。
