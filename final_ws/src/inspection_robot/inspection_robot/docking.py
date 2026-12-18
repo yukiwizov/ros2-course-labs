@@ -302,10 +302,8 @@ class VisualDockingNode(Node):
         stable_count = 0
         iterations = 0
         control_axis = None
-        latched_axis = None
-        # Keep the axis selected when the other error was still in tolerance.
-        # This prevents a 4-degree boundary crossing from reversing the command
-        # while the selected axis is still outside its own acceptance band.
+        # Keep the selected angular correction axis until its own error is
+        # back inside tolerance, avoiding boundary-crossing command reversals.
         latched_axis = None
         last_errors = (float('inf'), float('inf'), float('inf'))
         self.get_logger().info(
@@ -411,7 +409,16 @@ class VisualDockingNode(Node):
                     heading_ratio = abs(angle_deg) / max(angle_tol, 1e-6)
                     lateral_ratio = abs(lateral) / max(lateral_tol, 1e-6)
 
-                    if lateral_ratio > 1.0 and heading_ratio <= 1.0:
+                    # Preserve the selected axis across tolerance crossings.
+                    # Only release it after that axis itself is back in tolerance;
+                    # then select the remaining out-of-tolerance axis if needed.
+                    if latched_axis == 'lateral' and lateral_ratio > 1.0:
+                        angular = self._clamp(lateral_term, max_w)
+                        control_axis = 'lateral_latched'
+                    elif latched_axis == 'heading' and heading_ratio > 1.0:
+                        angular = self._clamp(heading_term, max_w)
+                        control_axis = 'heading_latched'
+                    elif lateral_ratio > 1.0 and heading_ratio <= 1.0:
                         latched_axis = 'lateral'
                         angular = self._clamp(lateral_term, max_w)
                         control_axis = 'lateral_only'
@@ -420,11 +427,10 @@ class VisualDockingNode(Node):
                         angular = self._clamp(heading_term, max_w)
                         control_axis = 'heading_only'
                     elif heading_ratio > 1.0 and lateral_ratio > 1.0:
-                        if latched_axis is None:
-                            latched_axis = (
-                                'lateral' if lateral_ratio >= heading_ratio
-                                else 'heading'
-                            )
+                        latched_axis = (
+                            'lateral' if lateral_ratio >= heading_ratio
+                            else 'heading'
+                        )
                         if latched_axis == 'lateral':
                             angular = self._clamp(lateral_term, max_w)
                             control_axis = 'lateral_latched'
