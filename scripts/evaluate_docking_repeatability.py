@@ -213,7 +213,7 @@ class RepeatabilityRunner(Node):
                     after_odom_stamp_ns is None
                     or odom_stamp_ns > after_odom_stamp_ns
                 )
-                if is_new and odom_age_s <= 1.0 and anchor_age_s <= 10.0:
+                if is_new and odom_age_s <= 1.0 and anchor_age_s <= 60.0:
                     odom_pose = odom.pose.pose
                     cos_yaw = math.cos(transform['yaw'])
                     sin_yaw = math.sin(transform['yaw'])
@@ -451,7 +451,7 @@ class RepeatabilityRunner(Node):
             f'yaw_tolerance_deg={args.yaw_tolerance_deg:.2f}\n'
             'pose_source=amcl_map_to_odom_plus_live_odom\n'
             'max_odom_age_s=1.000\n'
-            'max_amcl_anchor_age_s=10.000\n'
+            'max_amcl_anchor_age_s=60.000\n'
             'max_anchor_time_match_delta_s=0.150\n'
         )
         (self.output_dir / 'docking_repeatability_metrics.txt').write_text(
