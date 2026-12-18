@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repeat a Nav2-to-visual-docking trial and measure AMCL pose consistency."""
+"""Repeat visual docking and measure fresh post-docking AMCL map poses."""
 import argparse
 import csv
 import math
@@ -46,8 +46,9 @@ class RepeatabilityRunner(Node):
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.bridge = CvBridge()
-        self.latest_pose = None
+        self.latest_pose_message = None
         self.latest_image = None
+        self.last_dock_start_pose_stamp_ns = None
         self.nav_client = ActionClient(
             self, NavigateToPose, '/navigate_to_pose')
         self.dock_client = self.create_client(
@@ -66,8 +67,12 @@ class RepeatabilityRunner(Node):
             Image, '/camera/image_raw', self._image_callback,
             qos_profile_sensor_data)
 
+    @staticmethod
+    def _stamp_ns(stamp):
+        return int(stamp.sec) * 1_000_000_000 + int(stamp.nanosec)
+
     def _pose_callback(self, message):
-        self.latest_pose = message.pose.pose
+        self.latest_pose_message = message
 
     def _image_callback(self, message):
         try:
@@ -124,17 +129,39 @@ class RepeatabilityRunner(Node):
             raise RuntimeError(f'Could not write camera image: {path}')
         return path
 
-    def capture_pose(self):
-        deadline = time.monotonic() + 1.5
+    def capture_pose(self, after_stamp_ns=None):
+        # AMCL publishes only after its configured motion thresholds are
+        # exceeded. A post-docking snapshot must be newer than the pose seen
+        # before the docking service, otherwise it is merely the pre-dock pose.
+        deadline = time.monotonic() + 10.0
+        message = self.latest_pose_message
         while time.monotonic() < deadline:
+            if message is not None:
+                stamp_ns = self._stamp_ns(message.header.stamp)
+                age_s = max(
+                    0.0,
+                    (self.get_clock().now().nanoseconds - stamp_ns) / 1e9,
+                )
+                is_new = after_stamp_ns is None or stamp_ns > after_stamp_ns
+                if is_new and age_s <= 2.0:
+                    pose = message.pose.pose
+                    return (
+                        float(pose.position.x),
+                        float(pose.position.y),
+                        float(yaw_from_quaternion(pose.orientation)),
+                        stamp_ns,
+                        age_s,
+                    )
             rclpy.spin_once(self, timeout_sec=0.1)
-        if self.latest_pose is None:
+            message = self.latest_pose_message
+
+        if message is None:
             raise RuntimeError('No AMCL pose received on /amcl_pose.')
-        pose = self.latest_pose
-        return (
-            float(pose.position.x),
-            float(pose.position.y),
-            float(yaw_from_quaternion(pose.orientation)),
+        stamp_ns = self._stamp_ns(message.header.stamp)
+        raise RuntimeError(
+            'No fresh post-docking AMCL pose was published within 10 seconds '
+            f'(last pose age={(self.get_clock().now().nanoseconds - stamp_ns) / 1e9:.2f}s, '
+            f'pose stamp={stamp_ns}, required newer than {after_stamp_ns}).'
         )
 
     def dock(self, station, target_yaw, allow_failure=False):
@@ -142,6 +169,17 @@ class RepeatabilityRunner(Node):
         while not self.dock_client.wait_for_service(timeout_sec=0.25):
             if time.monotonic() >= deadline:
                 raise RuntimeError('Visual docking service /inspection/dock unavailable.')
+        # Save the localization timestamp immediately before docking. AMCL's
+        # stock motion thresholds may otherwise leave /amcl_pose unchanged
+        # while the visual servo makes small corrections.
+        pose_deadline = time.monotonic() + 5.0
+        while self.latest_pose_message is None and time.monotonic() < pose_deadline:
+            rclpy.spin_once(self, timeout_sec=0.1)
+        if self.latest_pose_message is None:
+            raise RuntimeError('No AMCL pose received before visual docking.')
+        self.last_dock_start_pose_stamp_ns = self._stamp_ns(
+            self.latest_pose_message.header.stamp)
+
         request = DockStation.Request()
         request.station_name = station
         request.target_yaw = float(target_yaw)
@@ -206,7 +244,8 @@ class RepeatabilityRunner(Node):
                     f'Visual docking failed at {args.station} after {attempts} '
                     f'attempt(s): {response.message}')
             self.capture_image(f'trial_{trial:02d}_after.png')
-            x, y, yaw = self.capture_pose()
+            x, y, yaw, pose_stamp_ns, pose_age_s = self.capture_pose(
+                after_stamp_ns=self.last_dock_start_pose_stamp_ns)
             row = {
                 'trial': trial,
                 'kind': 'repeat',
@@ -214,6 +253,9 @@ class RepeatabilityRunner(Node):
                 'x': x,
                 'y': y,
                 'yaw_rad': yaw,
+                'pose_source': 'fresh_amcl_pose_after_docking',
+                'pose_stamp_ns': pose_stamp_ns,
+                'pose_age_s': pose_age_s,
                 'lateral_error': response.lateral_error,
                 'area_error': response.area_error,
                 'angle_error_deg': response.angle_error_deg,
@@ -249,7 +291,8 @@ class RepeatabilityRunner(Node):
                 f'Visual docking after perturbation failed at {args.station} '
                 f'after {recovery_attempts_used} attempt(s): {response.message}')
         self.capture_image('perturbation_after.png')
-        x, y, yaw = self.capture_pose()
+        x, y, yaw, pose_stamp_ns, pose_age_s = self.capture_pose(
+            after_stamp_ns=self.last_dock_start_pose_stamp_ns)
         rows.append({
             'trial': args.trials + 1,
             'kind': 'perturbed_recovery',
@@ -257,6 +300,9 @@ class RepeatabilityRunner(Node):
             'x': x,
             'y': y,
             'yaw_rad': yaw,
+            'pose_source': 'fresh_amcl_pose_after_docking',
+            'pose_stamp_ns': pose_stamp_ns,
+            'pose_age_s': pose_age_s,
             'lateral_error': response.lateral_error,
             'area_error': response.area_error,
             'angle_error_deg': response.angle_error_deg,
@@ -305,6 +351,8 @@ class RepeatabilityRunner(Node):
             f'perturbed_recovery_yaw_error_deg={math.degrees(recovery_yaw_error):.3f}\n'
             f'position_tolerance_m={args.position_tolerance:.3f}\n'
             f'yaw_tolerance_deg={args.yaw_tolerance_deg:.2f}\n'
+            'pose_source=fresh_amcl_pose_after_docking\n'
+            'max_pose_age_s=2.000\n'
         )
         (self.output_dir / 'docking_repeatability_metrics.txt').write_text(
             metrics, encoding='utf-8')
