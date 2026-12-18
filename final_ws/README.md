@@ -276,9 +276,12 @@ then rerun the evaluator from the same pre-docking pose.
 
 ## Important verification boundary
 
-The code and project world are provided, but a successful colcon build and a real
-three-station TurtleBot3/Nav2/visual-docking run must be verified in the target
-ROS 2 Humble environment with the actual course map. Do not use arbitrary
-coordinates or unrun simulated data as evidence. Capture the state log, docking
-error series, action feedback/result, station LaserScan results, and RViz/Gazebo
-screenshots during that run.
+The repository has an automated Ubuntu 22.04 / ROS 2 Humble / Gazebo Classic /
+Nav2 verification record. The final revision passed the three-station inspection,
+visual docking, return-to-start, repeatability and perturbation-recovery checks in
+GitHub Actions run 50307849314; the independent ROS 2 build and static-check
+workflows also passed (runs 50307849408 and 50307849350). These are containerized
+simulation results, not tests on a physical TurtleBot3. The map metadata and PGM
+structure are checked automatically, but visual map quality still needs a manual
+RViz review. For a local reproduction, calibrate the map-to-world transform and
+capture fresh logs/screenshots in the target desktop ROS 2 environment.
