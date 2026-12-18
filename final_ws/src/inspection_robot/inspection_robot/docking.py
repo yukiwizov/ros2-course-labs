@@ -407,16 +407,7 @@ class VisualDockingNode(Node):
                     heading_ratio = abs(angle_deg) / max(angle_tol, 1e-6)
                     lateral_ratio = abs(lateral) / max(lateral_tol, 1e-6)
 
-                    # Give lateral centering priority while heading is
-                    # close to its acceptance band. A small heading fluctuation
-                    # around angle_tol must not switch between coupled and
-                    # lateral-only control every frame (observed as a limit
-                    # cycle during repeatability trials). The extra 2.5 degrees
-                    # is a control hysteresis margin, not a relaxed success
-                    # criterion: aligned still uses the exact angle_tol above.
-                    heading_hysteresis = math.radians(2.5)
-                    if (lateral_ratio > 1.0
-                            and abs(heading_error) <= math.radians(angle_tol) + heading_hysteresis):
+                    if lateral_ratio > 1.0 and heading_ratio <= 1.0:
                         angular = self._clamp(lateral_term, max_w)
                         control_axis = 'lateral_only'
                     elif heading_ratio > 1.0 and lateral_ratio <= 1.0:
