@@ -78,7 +78,7 @@ class RepeatabilityRunner(Node):
             Odometry, '/odom', self._odom_callback,
             qos_profile_sensor_data)
         self.create_subscription(
-            Image, '/camera/image_raw',
+            Image, '/camera/image_raw', self._image_callback,
             qos_profile_sensor_data)
 
     @staticmethod
