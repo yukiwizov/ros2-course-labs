@@ -5,7 +5,7 @@
 - 姓名：ykkkk（提交前核对）
 - 学号：23333（提交前核对）
 - 实验日期：2026-12-18（GitHub Actions Gazebo/Nav2 自动化仿真验证日期）
-- 最终验收版本：提交 `8523d400115e0ef51b98418216f9315f168dced2`（短 SHA `8523d40`）；集成仿真 run `50338899640`、ROS 2 构建 run `50338899719`、静态检查 run `50338899814` 均成功。中间控制器试验曾出现回归，最终版本恢复已验证的耦合视觉控制逻辑后，完整集成测试全部通过。
+- 最终验收版本：提交 `8523d400115e0ef51b98418216f9315f168dced2`（短 SHA `8523d40`）；集成仿真 run `50338899640`、ROS 2 构建 run `50338899719`、静态检查 run `50338899814` 均成功。在修复角度控制轴的容差边界切换问题后，最终集成仿真及构建、静态检查工作流全部通过。
 - 环境：Ubuntu 22.04 / ROS 2 Humble / TurtleBot3 Waffle Pi / Gazebo Classic / Nav2
 - 工作空间：`~/final_ws`
 - 地图：仓库内 `final_ws/maps/course_map.yaml` 与 `course_map.pgm.gz.b64`（本地复现时可替换为课程实测地图）
@@ -225,7 +225,7 @@ CSV：`evidence/14-docking_repeatability.csv`；指标：`evidence/16-docking_re
 |---|---|---|
 | ROS 2 colcon 构建 | `inspection_interfaces` 与 `inspection_robot` 构建成功；独立 ROS 2 build workflow 成功 | 通过 |
 | Python/包元数据/脚本检查 | Python compile、package XML、shell syntax、打包 smoke test 均通过 | 通过 |
-| 相机话题 | `/camera/image_raw` 采样平均约 约 17.68 Hz；采样记录的帧间隔约为 0.048–0.104 s | 通过 |
+| 相机话题 | `/camera/image_raw` 采样平均约 17.68 Hz；采样记录的帧间隔约为 0.048–0.104 s | 通过 |
 | 黄色标记与视觉停靠 | A、B、C 均出现 `[DOCK] success`，随后进入工位检查 | 通过 |
 | 三工位巡检 | A/B/C 均完成 LaserScan 检查；有效采样分别为 326、327、333 | 通过 |
 | 检查顺序 | 每站均先完成 Nav2 导航和视觉停靠，再执行 LaserScan 检查 | 通过 |
@@ -271,7 +271,7 @@ trial,kind,success,x,y,yaw_rad,pose_source,odom_stamp_ns,odom_age_s,amcl_anchor_
 4,perturbed_recovery,True,-1.506569,-0.726861,1.551809,amcl_map_to_odom_plus_live_odom,432433000000,0.0,421355000000,11.045,0.006,-0.018750,-0.014224,1.1376,109,1,0,
 ```
 
-三次重复性试验及一次扰动恢复均成功；其中第 1 次重复试验首轮停靠超时，按重试策略第二次成功（`dock_attempts=2`、`failed_attempts=1`），其余两次重复停靠和扰动恢复均首次成功。原始位姿和传感器时间戳信息以 `evidence/13-docking_repeatability.csv` 为准。项目设定的判据为最大位置离散度不超过 0.150 m、最大航向离散度不超过 10°；最终实测均满足判据。
+三次重复性试验及一次扰动恢复均成功；其中第 1 次重复试验首轮停靠超时，按重试策略第二次成功（`dock_attempts=2`、`failed_attempts=1`），其余两次重复停靠和扰动恢复均首次成功。原始位姿和传感器时间戳信息以 `evidence/14-docking_repeatability.csv` 为准。项目设定的判据为最大位置离散度不超过 0.150 m、最大航向离散度不超过 10°；最终实测均满足判据。
 
 ### 8.3 取消与并发测试
 
@@ -279,7 +279,7 @@ trial,kind,success,x,y,yaw_rad,pose_source,odom_stamp_ns,odom_age_s,amcl_anchor_
 
 ### 8.4 截图与证据归档
 
-最终证据包：[GitHub Actions Artifact `final-project-inspection-gazebo-evidence`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50338899640)。Artifact ID：`17245094346`，压缩文件约 10.1 MB，SHA-256：`61c70a3d650b98a926c0ffb8ae8553c568eaf7b45e2445dd67a56a7e5085ce8d`。包含 Gazebo 场景截图、A/B/C 停靠图、相机首帧、Nav2 初始化规划图、三站巡检日志、状态转移日志、停靠误差日志、重复性 CSV、扰动恢复图像、取消与并发日志、地图和 Nav2 参数。Artifact 可在 GitHub Actions 页面下载，保留至 2027-01-01（以 GitHub 页面显示为准）。
+最终证据包：[GitHub Actions Artifact `final-project-inspection-gazebo-evidence`](https://github.com/yukiwizov/ros2-course-labs/actions/runs/50338899640)。Artifact ID：`17245094346`，压缩文件约 10.3 MB，SHA-256：`61c70a3d650b98a926c0ffb8ae8553c568eaf7b45e2445dd67a56a7e5085ce8d`。包含 Gazebo 场景截图、A/B/C 停靠图、相机首帧、Nav2 初始化规划图、三站巡检日志、状态转移日志、停靠误差日志、重复性 CSV、扰动恢复图像、取消与并发日志、地图和 Nav2 参数。Artifact 可在 GitHub Actions 页面下载，保留至 2027-01-01（以 GitHub 页面显示为准）。
 
 ### 8.5 验收边界与复现说明
 
